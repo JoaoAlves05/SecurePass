@@ -72,7 +72,7 @@ function renderReview(value) {
   review = value; $('driveReviewForm').hidden = false; $('driveCopySelection').hidden = true;
   choices = new Map(); conflictPage = 0; $('driveConflictSearch').value = ''; $('driveBulkChoice').value = '';
   $('driveConflictTools').hidden = value.conflicts.length <= PAGE_SIZE;
-  $('driveReviewSummary').textContent = `${value.automatic} ${value.automatic === 1 ? 'login combines' : 'logins combine'} automatically. ${value.deleted} ${value.deleted === 1 ? 'deletion is' : 'deletions are'} preserved. ${value.conflicts.length ? `${value.conflicts.length} ${value.conflicts.length === 1 ? 'conflict needs' : 'conflicts need'} your choice.` : 'No conflicts need a choice.'}`;
+  $('driveReviewSummary').textContent = `${value.automatic} ${value.automatic === 1 ? 'login combines' : 'logins combine'} automatically. ${value.deleted} ${value.deleted === 1 ? 'deletion is' : 'deletions are'} preserved. ${value.conflicts.length ? `${value.conflicts.length} ${value.conflicts.length === 1 ? 'conflict needs' : 'conflicts need'} your choice.` : 'No conflicts need a choice.'}${value.noCommonBase ? ' This device was away so long that the shared starting point is no longer in Google Drive, so every difference is shown as a choice.' : ''}`;
   renderConflicts();
   message('Choose what to keep, then save the combined vault.');
   focusAfter = $('driveReviewTitle');

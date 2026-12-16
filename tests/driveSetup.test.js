@@ -119,3 +119,15 @@ test('three concurrent device changes are joined two at a time and nothing is lo
   assert.deepEqual(two.devices.map(device => device.id).sort(), ['fourth', 'second', 'third']); await deliverAll(f.server);
   await assert.rejects(forks.review(), /no concurrent/); await mergeAll(f.server); assert.deepEqual(await names(), ['branch-a', 'branch-b', 'branch-c', 'shared']);
 });
+test('a device away until its common version was removed still merges, with every difference an explicit choice', async () => {
+  const f = await first(); const a = await dump(); await joined(f); await deliverAll(f.server); const b = await dump(); const adoption = createAuthorityAdoption(options(f.server));
+  await restore(a, PASS); await adoption.adopt(PASS, await adoption.review()); const [seed] = (await storage.readLocalVaultRecordRaw()).parents;
+  for (let index = 0; index < 110; index++) { await vault.updateCredential('shared', { password: `version ${index}` }); if (index % 20 === 19) await deliverAll(f.server); } await deliverAll(f.server);
+  for (let index = 0; index < 4; index++) await deliverAll(f.server, { now: () => Date.now() + 40 * 24 * 60 * 60 * 1000 });
+  assert.ok(f.server.deletes > 0); const mine = await dump(); void seed;
+  await restore(b, PASS); await vault.storeCredential(entry('offline-b')); await deliverAll(f.server);
+  const review = reviewFor(f.server); const { copies } = await review.inspect(OWNER, crypto.randomUUID()); assert.ok(copies.length, 'the other version stays reachable');
+  const token = crypto.randomUUID(); const preview = await review.preview(copies[0].revision, OWNER, token); assert.deepEqual(preview.conflicts.map(item => item.id), ['shared']); assert.equal(preview.noCommonBase, true);
+  await review.commit(token, OWNER, { shared: 'remote' }); assert.deepEqual(await names(), ['offline-b', 'shared']); assert.equal((await all()).shared, 'version 109');
+  await deliverAll(f.server); await restore(mine, PASS); await mergeAll(f.server); assert.deepEqual(await names(), ['offline-b', 'shared']);
+});
