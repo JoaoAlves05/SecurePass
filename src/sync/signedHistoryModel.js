@@ -7,7 +7,7 @@ export const signedHistoryKey = vaultId => {
 // verified graph/reference before using it as a parent or historical content.
 // With `pending`, only the oldest already delivered or superseded prefix may be
 // retired. Nothing from the first pending operation onwards is ever removed.
-const RETAINED_PACKETS = 64; const RETIRE_AT = 96; const RETIRE_BYTES = 40 * 1024 * 1024;
+const RETAINED_PACKETS = 64; const RETIRE_AT = 96; const RETIRE_BYTES = 40 * 1024 * 1024; const MAX_RETIRED = 2048;
 export function retireSignedHistory(value, pending) {
   if (!value?.packets || !(pending instanceof Set)) return value;
   const sizes = value.packets.map(packet => encoder.encode(packet.publication.body).length); let total = sizes.reduce((sum, size) => sum + size, 0);
@@ -15,7 +15,13 @@ export function retireSignedHistory(value, pending) {
   const protectedFrom = value.packets.findIndex(packet => pending.has(packet.publication.revisionId));
   const limit = Math.min(protectedFrom < 0 ? Infinity : protectedFrom, value.packets.length - 2); let count = 0;
   while (count < limit && (value.packets.length - count > RETAINED_PACKETS || total >= RETIRE_BYTES)) total -= sizes[count++];
-  return count ? { version: 2, packets: value.packets.slice(count) } : value;
+  if (!count) return value;
+  // Children name the exact digest of each parent. Keep it: only that identity
+  // may ever be removed from Drive, never whatever a file claims to be.
+  const named = new Map();
+  for (const packet of value.packets) { try { for (const parent of JSON.parse(packet.publication.body).payload.parents) named.set(parent.revision, parent); } catch { /* Never retire remotely without a digest. */ } }
+  const retired = [...(value.retired || []), ...value.packets.slice(0, count).map(packet => named.get(packet.publication.revisionId)).filter(Boolean).map(({ revision, digest, authorization }) => ({ revision, digest, authorization }))].slice(-MAX_RETIRED);
+  return { version: 2, packets: value.packets.slice(count), ...(retired.length ? { retired } : {}) };
 }
 export function appendSignedHistory(previous, packet, pending) {
   return append(retireSignedHistory(previous, pending), packet);
@@ -43,5 +49,5 @@ function append(previous, packet) {
   }
   const size = previousSize + encoder.encode(publication.body).length;
   if (value.packets.length >= 128 || size > 64 * 1024 * 1024) throw new Error('Signed history capacity reached. Preserve branches before reviewing retention.');
-  return { version: 2, packets: [...value.packets, { publication: structuredClone(publication), authorization: packet.authorization }] };
+  return { ...value, version: 2, packets: [...value.packets, { publication: structuredClone(publication), authorization: packet.authorization }] };
 }

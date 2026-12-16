@@ -25,7 +25,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function createAuthorityAdoption({ getToken = getBoundGoogleToken, assertAccount = assertGoogleBinding, fetchImpl, now = Date.now } = {}) {
   const reviews = new WeakMap();
 
-  async function review({ signal } = {}) {
+  // Read-only bound discovery shared by adoption and fork resolution.
+  async function inspectAuthority({ signal } = {}) {
     const record = await readLocalVaultRecordRaw();
     if (record?.version !== 3) throw new Error('A local vault-v3 is required for authority adoption.');
     const snapshot = await readAdministration(record.vaultId);
@@ -45,6 +46,10 @@ export function createAuthorityAdoption({ getToken = getBoundGoogleToken, assert
       // Receipts belong to one account; another account owes us no history.
       published: snapshot.administration.operations.filter(value => value.phase === 'published' && value.receipt?.binding?.accountId === binding.accountId).map(value => value.head)
     });
+    return { found, snapshot, binding, reader, assertCurrent };
+  }
+  async function review(options) {
+    const { found, snapshot } = await inspectAuthority(options);
     const token = Object.freeze({ relation: found.relation, localHead: found.localHead, remoteHeads: found.remoteHeads, expiresAt: now() + REVIEW_MS });
     reviews.set(token, { found, authority: snapshot.authority, expiresAt: token.expiresAt });
     return token;
@@ -159,6 +164,6 @@ export function createAuthorityAdoption({ getToken = getBoundGoogleToken, assert
       } finally { active.bytes.fill(0); }
     });
   }
-  return { review, adopt, requireReview };
+  return { review, adopt, requireReview, inspectAuthority };
 }
 export const authorityAdoption = createAuthorityAdoption();

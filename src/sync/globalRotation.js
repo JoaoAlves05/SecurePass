@@ -1,17 +1,15 @@
 import { withVaultOperation } from '../vault/queue.js';
-import { createRecord, decryptRecord, decryptPayloadWithKey } from '../vault/crypto.js';
+import { decryptRecord, decryptPayloadWithKey } from '../vault/crypto.js';
 import * as session from '../vault/session.js';
 import { readLocalVaultRecordRaw } from '../utils/storage.js';
 import { validateMaster } from '../validation.js';
 import { authenticateAdministration } from './administrationContext.js';
 import { readAdministration, commitAdministration } from './administrationStore.js';
-import { verifyAdministration2, currentContentReference, withAnchor } from './administration2.js';
-import { createAuthorityState, verifyAuthorityGraph, authorityState, authorityDigest } from './authorizationGraph.js';
-import { createAdministrativeKey, unlockAdministrativeKey, createDeviceKey } from './signingKeyProtection.js';
-import { createKeyHistory, openKeyHistory, keyHistoryDigest } from './keyHistory.js';
-import { openRecoveryKit, rewrapRecoveryRoot, recoveryPolicy } from './recoveryKit.js';
-import { createSignedRevision2, protectionDigest } from './revisionProtocol2.js';
-import { vaultProtectionFromRecord } from './vaultProtection.js';
+import { verifyAdministration2, currentContentReference } from './administration2.js';
+import { unlockAdministrativeKey } from './signingKeyProtection.js';
+import { openKeyHistory } from './keyHistory.js';
+import { openRecoveryKit } from './recoveryKit.js';
+import { prepareEpoch, newWriter } from './epochPreparation.js';
 import { enrolledWriter, reprotectCheckpoints, rewrapWriter, requireProtocol2, activateEpoch } from './epochTransition.js';
 import { authorityAdoption } from './authorityAdoption.js';
 
@@ -25,48 +23,30 @@ const summary = (state, operation, record, replayed = false) => ({ head: state.h
 
 async function prepare(kind, { newPassphrase, input, record, bytes, previous, state, signer }) {
   const owned = []; // Every temporary root is cleared on all paths.
-  let created;
+  let prepared;
   try {
-    if (previous.administration.operations.length >= 256 || previous.administration.operations.filter(value => value.phase !== 'published').length >= 32) throw new Error('Administrative queue is full. Preserve pending operations before continuing.');
     const payload = await decryptPayloadWithKey(record, bytes);
-    const content = await currentContentReference(record, state);
-    created = await createRecord(payload.entries, newPassphrase, { version: 3, vaultId: record.vaultId, parents: [content.reference.revision], history: payload });
+    const { reference } = await currentContentReference(record, state);
     const older = previous.administration.keyHistory ? await openKeyHistory(previous.administration.keyHistory, bytes, state) : [];
     owned.push(...older.map(value => value.bytes));
-    const keyHistory = await createKeyHistory([...older, { keyEpoch: record.keyEpoch, bytes }], created.bytes, created.record);
-    const admin = await createAdministrativeKey(newPassphrase, created.record);
-    const local = previous.administration.localWriter; let writer; let privateKey;
-    if (enrolledWriter(local, state.payload.devices)) ({ writer, privateKey } = await rewrapWriter(local, record, bytes, created.record, created.bytes));
-    else {
-      const deviceId = input.deviceId || crypto.randomUUID();
-      if (state.payload.devices.some(device => device.id === deviceId)) throw new Error('Device identity already exists. Do not replace its key implicitly.');
-      const device = await createDeviceKey(created.bytes, created.record); writer = { author: deviceId, envelope: device.envelope }; privateKey = device.privateKey;
-    }
-    const own = { id: writer.author, publicKey: writer.envelope.publicKey };
-    const devices = input.retainDevices ? [...state.payload.devices.filter(device => device.id !== own.id), own].sort((a, b) => a.id < b.id ? -1 : 1) : [own];
-    // A used kit is consumed. An unused one keeps its printed code.
-    const recovery = kind === 'rotate' && previous.administration.recoveryMaterial ? (await rewrapRecoveryRoot(previous.administration.recoveryMaterial, created.record, created.bytes, state)).material : null;
-    const signed = await createAuthorityState({
-      ...state.payload, keyEpoch: created.record.keyEpoch, revision: crypto.randomUUID(), parents: [state.hash], reason: kind, adminKey: admin.envelope.publicKey, devices,
-      protectionDigest: await protectionDigest(created.record), keyHistoryDigest: await keyHistoryDigest(keyHistory), recovery: recovery ? await recoveryPolicy(recovery) : null,
-      contentAnchors: withAnchor(state.payload.contentAnchors, content.reference)
-    }, [{ parent: state.hash, role: kind === 'recover' ? 'recovery' : 'admin', privateKey: signer }]);
-    const chain = [...previous.authority.chain, signed];
-    const next = authorityState(await verifyAuthorityGraph(chain, { vaultId: record.vaultId, rootFingerprint: previous.authority.rootFingerprint, checkpoint: state.hash, expectedHead: await authorityDigest(signed.payload) }));
-    const body = await createSignedRevision2(created.record, { author: writer.author, privateKey, state: next, parents: [content.reference] });
-    const material = { vaultProtection: vaultProtectionFromRecord(created.record), keyHistory, recovery };
-    const operation = { id: input.operationId, kind, request: input, previousHead: state.hash, head: next.hash, signed, administrativeKey: admin.envelope, material, phase: 'pending-publication' };
-    return {
-      entries: payload.entries, bytes: created.bytes, operation,
-      commit: {
-        state: next, nextRecord: created.record, writer,
-        authority: { ...previous.authority, head: next.hash, chain },
-        administration: { version: 2, envelope: admin.envelope, operations: [...previous.administration.operations, operation], localWriter: writer, keyHistory, ...(recovery ? { recoveryMaterial: recovery } : {}) },
-        signedPacket: { authorization: next.hash, publication: { vaultId: record.vaultId, revisionId: created.record.revision, body } },
-        epochChange: await reprotectCheckpoints(record, bytes, created.record, created.bytes)
-      }
-    };
-  } catch (error) { created?.bytes.fill(0); throw error;
+    prepared = await prepareEpoch({
+      kind, newPassphrase, input, payload, references: [reference], keys: [...older, { keyEpoch: record.keyEpoch, bytes }],
+      parents: [{ state, role: kind === 'recover' ? 'recovery' : 'admin', privateKey: signer }],
+      chain: previous.authority.chain, rootFingerprint: previous.authority.rootFingerprint, operations: previous.administration.operations,
+      // A used kit is consumed. An unused one keeps its printed code.
+      recovery: kind === 'rotate' && previous.administration.recoveryMaterial ? { material: previous.administration.recoveryMaterial, state } : null,
+      selectWriter(next, nextBytes) {
+        const local = previous.administration.localWriter;
+        if (enrolledWriter(local, state.payload.devices)) return rewrapWriter(local, record, bytes, next, nextBytes);
+        const deviceId = input.deviceId || crypto.randomUUID();
+        if (state.payload.devices.some(device => device.id === deviceId)) throw new Error('Device identity already exists. Do not replace its key implicitly.');
+        return newWriter(deviceId, next, nextBytes);
+      },
+      selectDevices: own => input.retainDevices ? [...state.payload.devices.filter(device => device.id !== own.id), own] : [own]
+    });
+    prepared.commit.epochChange = await reprotectCheckpoints(record, bytes, prepared.commit.nextRecord, prepared.bytes);
+    return prepared;
+  } catch (error) { prepared?.bytes.fill(0); throw error;
   } finally { owned.forEach(value => value.fill(0)); }
 }
 

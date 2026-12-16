@@ -7,11 +7,15 @@ import { createAdministrationRuntime } from '../../src/sync/administrationRuntim
 import { createDriveRuntime } from '../../src/sync/driveRuntime.js';
 
 export function provider() {
-  const files = []; const server = { files, posts: 0, onList: null, async fetchImpl(url, options) {
+  const files = []; const server = { files, posts: 0, deletes: 0, next: 1, onList: null, async fetchImpl(url, options) {
     if (options.method === 'POST') {
       server.posts++; const boundary = options.headers['Content-Type'].split('boundary=')[1]; const parts = options.body.split(`--${boundary}`);
       const metadata = JSON.parse(parts[1].split('\r\n\r\n')[1].trim()); const body = parts[2].split('\r\n\r\n')[1].slice(0, -2);
-      const file = { id: `file-${files.length + 1}`, body, appProperties: metadata.appProperties }; files.push(file); return Response.json({ id: file.id });
+      const file = { id: `file-${server.next++}`, body, appProperties: metadata.appProperties }; files.push(file); return Response.json({ id: file.id });
+    }
+    if (options.method === 'DELETE') {
+      const index = files.findIndex(file => file.id === new URL(url).pathname.split('/').pop()); if (index < 0) return new Response('{}', { status: 404 });
+      files.splice(index, 1); server.deletes++; return new Response(null, { status: 204 });
     }
     if (url.includes('alt=media')) return new Response(files.find(file => file.id === new URL(url).pathname.split('/').pop()).body);
     const listing = files.map(({ body, ...file }) => file); await server.onList?.();
@@ -21,8 +25,8 @@ export function provider() {
 }
 export const options = server => ({ assertAccount: async () => {}, getToken: async () => 'fictional-token', fetchImpl: server.fetchImpl });
 export const deliver = server => createAdministrationRuntime({ ...options(server), writesReviewed: () => true }).run();
-export async function deliverAll(server) {
-  const runtime = createDriveRuntime({ ...options(server), writesReviewed: () => true });
+export async function deliverAll(server, extra = {}) {
+  const runtime = createDriveRuntime({ ...options(server), ...extra, writesReviewed: () => true });
   for (let index = 0; index < 64; index++) { const result = await runtime.run(); if (!result.published) return result; }
   throw new Error('Delivery did not settle.');
 }

@@ -90,6 +90,7 @@ export async function discoverAuthority({ reader, binding, trust, localChain = n
   return Object.freeze({
     relation, binding: pinned, localHead: localHead?.hash ?? null, remoteHeads, heads: graph.heads, contentRevisions,
     chain: canonicalAdministrationGraph([...union.values()]),
+    headPackets: Object.freeze(graph.heads.filter(hash => packets.has(hash)).map(hash => Object.freeze({ head: hash, body: packets.get(hash).body }))),
     packet: selected ? Object.freeze({ body: selected.body, head: graph.heads[0] }) : null
   });
 }

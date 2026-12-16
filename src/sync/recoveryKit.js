@@ -85,8 +85,10 @@ export async function createRecoveryKit(record, bytes, state) {
     return { code: await codeFor(secret, value), material, policy: await recoveryPolicy(material) };
   } finally { root.fill(0); secret.fill(0); plaintext?.fill(0); signingRaw?.fill(0); encryptionRaw?.fill(0); }
 }
+// `record` may be null when no content of the live epoch has arrived yet; the
+// root envelope is still bound to the signed authority by its digest.
 export async function openRecoveryKit(code, value, record, state) {
-  const authority = requireAuthorityState(state, { live: true }); const pinned = canonicalRecord3(record);
+  const authority = requireAuthorityState(state, { live: true }); const pinned = record === null ? null : canonicalRecord3(record);
   // Snapshot all untrusted inputs before the first asynchronous operation.
   const selected = canonical(value); const material = await boundMaterial(selected, authority);
   const secret = await parseCode(code, material.privateEnvelope); let plaintext; let signingRaw; let encryptionRaw; let root;
@@ -110,7 +112,7 @@ export async function openRecoveryKit(code, value, record, state) {
     if (checked.length !== probe.length || checked.some((byte, index) => byte !== probe[index])) throw new Error('Recovery encryption key pair mismatch.');
     root = new Uint8Array(await crypto.subtle.decrypt({ name: 'RSA-OAEP', label }, decryption, canonicalBytes(material.rootEnvelope.ciphertext, 384)));
     if (root.length !== 32) throw new Error('Invalid recovered root length.');
-    await checkRecord(pinned, root, authority.payload, true);
+    if (pinned) await checkRecord(pinned, root, authority.payload, true);
     return { bytes: root, privateKey };
   } catch (error) { root?.fill(0); throw error;
   } finally { secret.fill(0); plaintext?.fill(0); signingRaw?.fill(0); encryptionRaw?.fill(0); }

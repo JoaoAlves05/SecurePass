@@ -12,20 +12,38 @@ import { requireAuthorityState } from './authorizationGraph.js';
 import { verifyContentHistory } from './contentHistory2.js';
 import { readSignedHistory } from './signedHistoryStore.js';
 import { verifySignedRevision2 } from './revisionProtocol2.js';
+import { retireRemoteContent } from './remoteRetention.js';
+import { sameBinding } from './publicationModel.js';
+
+const CLEANUP_MS = 60 * 60 * 1000;
 
 // This is a source-level release gate, not a preference that a website or a
 // stale saved setting can enable. Remove only after the documented review.
 const reviewedForProduction = () => false;
-export function createDriveRuntime({ store = publicationStore, getToken = getBoundGoogleToken, assertAccount = assertGoogleBinding, writesReviewed = reviewedForProduction, fetchImpl } = {}) {
-  let running;
+export function createDriveRuntime({ store = publicationStore, getToken = getBoundGoogleToken, assertAccount = assertGoogleBinding, writesReviewed = reviewedForProduction, fetchImpl, now = Date.now } = {}) {
+  let running; let nextCleanup = 0;
   const administrative = createAdministrationRuntime({ getContext: () => store.context?.(), getToken, assertAccount, writesReviewed, fetchImpl });
+  // Runs at most hourly, and only when everything local has been delivered.
+  async function clean() {
+    const context = await store.context?.();
+    if (!context?.enabled || now() < nextCleanup) return { idle: true };
+    nextCleanup = now() + CLEANUP_MS; const { vaultId } = context.binding; const authority = (await loadAuthorization(vaultId))?.hash;
+    const assertCurrent = async binding => {
+      const live = await store.context();
+      if (!writesReviewed() || !live.enabled || !sameBinding(live.binding, binding) || await store.next() || (await loadAuthorization(vaultId))?.hash !== authority || (await loadSettings()).useSync || (await getStorage('local', 'localRestorePending')).localRestorePending) throw new DriveError('binding-changed');
+      await assertAccount(binding);
+    };
+    const transport = createDriveTransport({ getToken, assertBinding: assertCurrent, assertWritable: assertCurrent, fetchImpl, validatePublication: async () => { throw new DriveError('invalid-publication'); } });
+    try { const { removed } = await retireRemoteContent({ transport, binding: context.binding, now }); if (removed) nextCleanup = now(); return { idle: true, ...(removed ? { removed } : {}) }; }
+    catch { return { idle: true, cleanupPending: true }; }
+  }
   async function run() {
     if (!writesReviewed()) return { blockedByReview: true };
     if ((await loadSettings()).useSync || (await getStorage('local', 'localRestorePending')).localRestorePending) return { suspended: true };
     const delivered = await administrative.run();
     if (!delivered.idle) return { ...delivered, administrative: true };
     let operation = await store.next();
-    if (!operation) return { idle: true };
+    if (!operation) return clean();
     const administrationPending = async () => (await readAdministration(operation.publication.vaultId)).administration?.operations.some(value => value.phase !== 'published');
     if (await administrationPending()) return { administrationPending: true };
     const currentAuthority = await loadAuthorization(operation.publication.vaultId);

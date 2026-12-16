@@ -48,7 +48,7 @@ function createDriveClient({ getToken, assertBinding, assertWritable, validatePu
     try { await assertBinding(binding); } catch { throw new DriveError('binding-changed'); }
   }
   async function request(url, binding, limit, signal, init = {}, details = false) {
-    const writing = init.method === 'POST' || init.method === 'PUT';
+    const writing = ['POST', 'PUT', 'DELETE'].includes(init.method);
     const writeGuard = async () => { if (writing) await assertWritable(binding); };
     await writeGuard();
     signal?.throwIfAborted(); await guard(binding);
@@ -195,7 +195,16 @@ function createDriveClient({ getToken, assertBinding, assertWritable, validatePu
     await guard(binding); await assertWritable(binding);
     return { revisionId, digest, fileIds: confirmed, verified: true, reused: false };
   }
-  return { ...reader, publish(binding, publication, options) {
+  // Removes one exact file ID. A file that is already gone is a finished removal.
+  async function remove(binding, fileId, { signal } = {}) {
+    if (typeof fileId !== 'string' || !idPattern.test(fileId)) throw new DriveError('invalid-file-id');
+    try { await request(`${API}/${fileId}`, binding, 65536, signal, { method: 'DELETE' }); }
+    catch (error) { if (error.code !== 'missing') throw error; }
+  }
+  return { ...reader, remove(binding, fileId, options) {
+    const task = pending.then(() => remove(binding, fileId, options));
+    pending = task.catch(() => {}); return task;
+  }, publish(binding, publication, options) {
     const task = pending.then(() => publish(binding, publication, options));
     pending = task.catch(() => {}); return task;
   } };

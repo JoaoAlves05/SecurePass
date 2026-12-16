@@ -77,6 +77,13 @@ export async function createSignedRevision2(record, { author, privateKey, state,
   if (encoder.encode(body).length > 16 * 1024 * 1024) throw new Error('Revision-v2 exceeds byte budget.');
   return body;
 }
+// Identity of a body, without any authorization. Only useful for comparing it
+// with a digest that was authenticated earlier.
+export async function revisionBodyIdentity(body) {
+  if (typeof body !== 'string' || body.length > 16 * 1024 * 1024) throw new Error('Revision-v2 exceeds byte budget.');
+  const source = JSON.parse(body); fields(source, ['payload', 'signature']); const value = payload(source.payload);
+  return { vaultId: value.record.vaultId, revision: value.record.revision, digest: await hash(tuple(value)), authorization: value.authorization };
+}
 export async function verifySignedRevision2(body, publication, { graph, reference: parent } = {}) {
   if (typeof body !== 'string' || body.length > 16 * 1024 * 1024 || encoder.encode(body).length > 16 * 1024 * 1024) throw new Error('Revision-v2 exceeds byte budget.');
   const identity = structuredClone(publication); const source = JSON.parse(body); fields(source, ['payload', 'signature']); const value = payload(source.payload);

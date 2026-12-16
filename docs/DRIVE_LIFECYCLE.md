@@ -1,0 +1,46 @@
+# Drive vault lifecycle
+
+Implemented 2026-12-16. The production Drive write gate remains closed.
+
+| Service | Purpose |
+|---|---|
+| `src/sync/vaultMigration.js` | Converts a local vault-v2 to vault-v3 with its checkpoints in one transaction. Chrome Sync must be off; its data is not read or removed. |
+| `src/sync/driveSetup.js` | Lists vaults, creates the first remote copy, connects a new profile by password or recovery kit, and resumes a paused link. |
+| `src/sync/forkResolution.js` | Resolves two concurrent device or password changes with proof of both passwords, under a new password. |
+| `src/vault/driveMerge2.js` | Reads, compares and merges signed versions, including versions from earlier keys. |
+| `src/sync/remoteRetention.js` | Removes old Drive versions by exact authenticated digest. |
+
+## Connecting a new profile
+
+The root key offered by Drive is only a candidate. The caller must confirm its
+security code (first 128 bits of the fingerprint) against another device. The
+password then has to open the same authority. Without that comparison, a provider
+could present a different, internally valid history; the password alone does not
+rule this out.
+
+An existing local vault is never replaced silently. Its password is required,
+and it is kept as a checkpoint protected by the received vault's password.
+Combining skips exact duplicates and keeps every other login separately.
+
+## Forks
+
+Neither branch wins by date. Devices removed by either branch stay removed. A kit
+survives only if both branches have the same one. Other devices adopt the result
+with the new password. Content from both branches remains available for merging.
+
+## Retention
+
+Each device keeps 64 to 96 signed versions locally, fewer for very large vaults.
+Older ones leave Drive after 30 days, or earlier when Drive holds more than 160
+versions or 40 MiB. Current versions, other branches, unknown or altered files
+and administrative history are never removed.
+
+## Limits
+
+- A device absent so long that its last version was removed has no common base.
+  Differences then require explicit choices.
+- More than two concurrent administrative changes cannot be resolved together.
+- A profile cannot connect while a fork is unresolved.
+- A linked vault cannot move to another Google account.
+- Reading stops at 256 unread versions or 64 MiB.
+- Evidence uses an emulated provider.

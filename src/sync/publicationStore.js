@@ -40,6 +40,11 @@ export const publicationStore = {
     const pinned = { accountId: binding.accountId, vaultId: binding.vaultId, generation: binding.generation };
     return access(state => {
       if (!sameBinding(state.binding, pinned)) delete state.writer;
+      // Reconnecting the same account continues its queue. Another account never
+      // receives operations that were prepared for this one.
+      for (const operation of state.operations) if (operation.binding.accountId === pinned.accountId && operation.binding.vaultId === pinned.vaultId && operation.binding.generation !== pinned.generation) {
+        operation.binding = pinned; operation.blocked = false; operation.nextAttempt = 0; delete operation.uploadSession;
+      }
       state.binding = pinned; state.enabled = enabled; state.administrationEnabled = enabled;
     }, true);
   },
