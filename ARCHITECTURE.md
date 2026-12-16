@@ -268,3 +268,13 @@ before I/O/ack. The common runtime orders v2 authority before v2 content, reuses
 verified accepted uploads after reload and preserves stale branches for rebase.
 Incoming discovery/adoption, public enrollment and global lifecycle remain
 pending. [Wire/delivery boundaries](docs/ADMINISTRATIVE_V2_DELIVERY.md).
+
+`sync/recoveryActivation.js` owns volatile document/source/session-bound kit
+drafts, actual-code temporary proof, explicit save acknowledgement and atomic
+activation/clearing with stable replay. Its draft map holds no printed code,
+master or raw root/private key. `administrationContext.js` centralizes independent
+master proof; shared `administration2.js` prepares anchored device/kit successors.
+Independent session lock subscribers clear drafts and complete durable revocation
+even if another observer fails. No public route/UI invokes the controller yet.
+[Activation boundaries](docs/RECOVERY_KIT_ACTIVATION.md),
+[requested continuation point](docs/RETOMA.md).

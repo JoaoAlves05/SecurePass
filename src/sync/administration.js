@@ -1,13 +1,11 @@
 import { readLocalVaultRecordRaw } from '../utils/storage.js';
-import { validateMaster } from '../validation.js';
-import { decryptRecord } from '../vault/crypto.js';
 import { withVaultOperation } from '../vault/queue.js';
 import * as session from '../vault/session.js';
 import { createAdministrativeKey, createDeviceKey, unlockAdministrativeKey } from './signingKeyProtection.js';
 import { createAuthorization, verifyAuthorizationChain, signingKeyFingerprint } from './signedProtocol.js';
 import { readAdministration, commitAdministration } from './administrationStore.js';
 import { verifyAdministration2, prepareBootstrap2, prepareDeviceChange2 } from './administration2.js';
-import { loadSettings } from '../settings.js';
+import { authenticateAdministration as authenticate } from './administrationContext.js';
 const id = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 const head = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 function request(value, kind) {
@@ -24,19 +22,6 @@ async function verified(snapshot, record) {
   const state = await verifyAuthorizationChain(authority.chain, { vaultId: record.vaultId, rootFingerprint: authority.rootFingerprint, expectedHead: authority.head });
   if (state.payload.keyEpoch !== record.keyEpoch) throw new Error('Administrative epoch does not match the current vault.');
   return state;
-}
-async function authenticate(passphrase) {
-  validateMaster(passphrase);
-  const record = await readLocalVaultRecordRaw();
-  if (![2, 3].includes(record?.version)) throw new Error('Unlock a supported local vault before administration.');
-  if (record.version === 3 && (await loadSettings()).useSync) throw new Error('Pause legacy Chrome Sync before protocol-v2 administration.');
-  const active = await session.current(record);
-  try {
-    const proof = await decryptRecord(record, passphrase);
-    proof.bytes.fill(0);
-    const assertCurrent = () => { session.assertGeneration(active.epoch); if (active.deadline <= Date.now()) throw new Error('Vault is locked'); };
-    assertCurrent(); return { record, active, assertCurrent };
-  } catch (error) { active.bytes.fill(0); throw error; }
 }
 function replay(snapshot, state, kind, input) {
   const found = snapshot.administration?.operations.find(operation => operation.id === input.operationId);

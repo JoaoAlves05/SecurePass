@@ -8,11 +8,16 @@ let epoch = 0;
 let memory = null;
 let writes = Promise.resolve();
 let onLock = () => {};
+const lockListeners = new Set();
 export const generation = () => epoch;
 export function assertGeneration(value) {
   if (value !== epoch) throw new Error('Operation cancelled because the vault was locked.');
 }
 export function observeLock(callback) { onLock = callback; }
+export function subscribeLock(callback) {
+  if (typeof callback !== 'function') throw new Error('A lock listener is required.');
+  lockListeners.add(callback); return () => lockListeners.delete(callback);
+}
 function schedule(task) {
   const next = writes.then(task, task);
   writes = next.catch(() => {});
@@ -23,13 +28,17 @@ export async function revokeSession() {
   epoch++;
   if (memory?.bytes) memory.bytes.fill(0);
   memory = null;
-  const notification = onLock();
+  // Invoke every cleanup synchronously, even if another observer fails. Storage
+  // revocation must still finish before propagating an observer failure.
+  const notifications = [onLock, ...lockListeners].map(callback => { try { return Promise.resolve(callback()); } catch (error) { return Promise.reject(error); } });
+  const notification = Promise.allSettled(notifications);
   await schedule(async () => {
     await removeStorage('session', [KEY, 'biometricSessionPassphrase', 'vaultLastActivity', 'vaultTimeoutMinutes']);
     await setStorage('session', { vaultRevocation: crypto.randomUUID() });
   });
   await chrome.alarms.clear('vaultAutoLock');
-  await notification;
+  const failed = (await notification).find(result => result.status === 'rejected');
+  if (failed) throw failed.reason;
 }
 
 export async function activate(record, entries, keyBytes, expected, { authenticated = false } = {}) {

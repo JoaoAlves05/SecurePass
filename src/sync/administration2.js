@@ -5,6 +5,7 @@ import { protectionDigest, canonicalRecord3, createSignedRevision2, verifySigned
 import { readSignedHistory } from './signedHistoryStore.js';
 import { encryptEntries } from '../vault/crypto.js';
 import { vaultProtectionFromRecord } from './vaultProtection.js';
+import { canonicalRecoveryMaterial, recoveryPolicy } from './recoveryKit.js';
 
 const materialFor = (record, previous) => ({ vaultProtection: vaultProtectionFromRecord(record), keyHistory: previous.administration?.keyHistory || null, recovery: previous.administration?.recoveryMaterial || null });
 
@@ -36,9 +37,7 @@ export async function prepareBootstrap2(passphrase, input, record, active, previ
   return { state, operation, authority: { format: 2, rootFingerprint, head: state.hash, chain }, administration: append(previous, admin.envelope, operation, writer), writer, signedPacket: await packetFor(record, writer, device.privateKey, state) };
 }
 export async function prepareDeviceChange2(kind, passphrase, input, record, active, previous, state) {
-  const protectedKey = previous.administration.envelope;
-  if (protectedKey?.publicKey !== state.payload.adminKey) throw new Error('Current administrative private key unavailable. Use recovery.');
-  const privateKey = await unlockAdministrativeKey(protectedKey, passphrase, record);
+  if (!['enroll', 'revoke'].includes(kind)) throw new Error('Invalid device administrative change.');
   let devices = [...state.payload.devices]; const found = devices.find(device => device.id === input.deviceId);
   if (kind === 'enroll') {
     if (found) throw new Error('Device identity already exists. Do not replace its key implicitly.');
@@ -48,6 +47,19 @@ export async function prepareDeviceChange2(kind, passphrase, input, record, acti
     if (devices.length === 1) throw new Error('Cannot revoke the last authorized device.');
     devices = devices.filter(device => device.id !== input.deviceId);
   }
+  return prepareChange2(kind, passphrase, input, record, active, previous, state, { devices });
+}
+export async function prepareRecoveryChange2(kind, passphrase, input, record, active, previous, state, value) {
+  if (!['recovery-set', 'recovery-clear'].includes(kind) || kind === 'recovery-clear' && !state.payload.recovery) throw new Error('Invalid recovery administrative change.');
+  const material = kind === 'recovery-clear' ? null : canonicalRecoveryMaterial(value);
+  if (material && (material.privateEnvelope.vaultId !== record.vaultId || material.rootEnvelope.keyEpoch !== record.keyEpoch)) throw new Error('Recovery candidate context mismatch.');
+  return prepareChange2(kind, passphrase, input, record, active, previous, state, { recovery: material ? await recoveryPolicy(material) : null }, material);
+}
+async function prepareChange2(kind, passphrase, input, record, active, previous, state, changes, recoveryMaterial) {
+  const protectedKey = previous.administration.envelope;
+  if (protectedKey?.publicKey !== state.payload.adminKey) throw new Error('Current administrative private key unavailable. Use recovery.');
+  const privateKey = await unlockAdministrativeKey(protectedKey, passphrase, record);
+  const devices = changes.devices || state.payload.devices;
   const history = await readSignedHistory(record.vaultId);
   const stored = history.packets.find(packet => packet.publication.revisionId === record.revision);
   if (!stored) throw new Error('Current signed content is unavailable. Preserve the branch and review rebase.');
@@ -59,13 +71,17 @@ export async function prepareDeviceChange2(kind, passphrase, input, record, acti
   const existing = anchors.find(value => value.revision === parent.revision);
   if (existing && JSON.stringify(existing) !== JSON.stringify(parent)) throw new Error('Conflicting authenticated content anchor.');
   if (!existing) anchors.push({ ...parent }); anchors.sort((a, b) => a.revision < b.revision ? -1 : 1);
-  const signed = await createAuthorityState({ ...state.payload, revision: crypto.randomUUID(), parents: [state.hash], reason: kind, devices, contentAnchors: anchors }, [{ parent: state.hash, role: 'admin', privateKey }]);
+  const signed = await createAuthorityState({ ...state.payload, ...changes, revision: crypto.randomUUID(), parents: [state.hash], reason: kind, devices, contentAnchors: anchors }, [{ parent: state.hash, role: 'admin', privateKey }]);
   const chain = [...previous.authority.chain, signed];
   const next = authorityState(await verifyAuthorityGraph(chain, { vaultId: record.vaultId, rootFingerprint: previous.authority.rootFingerprint, checkpoint: state.hash, expectedHead: await authorityDigest(signed.payload) }));
-  const operation = { id: input.operationId, kind, request: input, previousHead: state.hash, head: next.hash, signed, administrativeKey: protectedKey, material: materialFor(record, previous), phase: 'pending-publication' };
+  const material = materialFor(record, previous);
+  if (recoveryMaterial !== undefined) material.recovery = recoveryMaterial;
+  const operation = { id: input.operationId, kind, request: input, previousHead: state.hash, head: next.hash, signed, administrativeKey: protectedKey, material, phase: 'pending-publication' };
   const writer = previous.administration.localWriter;
   const retained = writer && devices.some(device => device.id === writer.author && device.publicKey === writer.envelope.publicKey) ? writer : null;
   const result = { state: next, operation, authority: { ...previous.authority, head: next.hash, chain }, administration: append(previous, protectedKey, operation, retained) };
+  if (recoveryMaterial === null) delete result.administration.recoveryMaterial;
+  else if (recoveryMaterial !== undefined) result.administration.recoveryMaterial = recoveryMaterial;
   if (retained) {
     const signer = await unlockDeviceKey(retained.envelope, active.bytes, record);
     result.nextRecord = await encryptEntries(record, active.entries, active.bytes);

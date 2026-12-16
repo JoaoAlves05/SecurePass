@@ -615,3 +615,23 @@ remain preserved and blocked for explicit migration. Incoming discovery/adoption
 public onboarding, kit activation, global rotation/recovery, rebase, retention/
 migration, real Google/hardware and independent review remain open. Production
 writes stay blocked. [Wire and limits](ADMINISTRATIVE_V2_DELIVERY.md).
+
+
+## Internal recovery-kit activation controller — 2026-11-09
+
+Recorded at the end of the block (see [RETOMA.md](RETOMA.md)): `npm test`
+**364/364 passed**, `npm run check` 193 modules, recovery-activation Chromium in
+the extension worker with a real browser restart, v2 transaction/delivery
+Chromium, general/virtual-PRF browser, Settings, packaging and whitespace.
+Ten new regressions cover document/source/session-bound drafts, actual-code
+temporary proof, explicit save acknowledgement, atomic activation, stable replay
+after abort/restart, lock cancellation and master-authenticated clearing.
+
+Re-run on 2026-12-16 before committing: `npm test` 364/364, `npm run check`
+194 modules (one new test helper) and `npm run test:recovery-activation-browser`
+passed. The other browser suites were not repeated that day.
+
+The printed code is never stored. No public route/UI invokes the controller;
+production Drive writes stay blocked and no migration ran. Global rotation/
+recovery, public onboarding, Google/hardware acceptance and independent review
+remain open. [Activation boundaries](RECOVERY_KIT_ACTIVATION.md).

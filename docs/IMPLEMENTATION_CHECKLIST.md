@@ -19,6 +19,19 @@ Commits anteriores de referência em `main`: `f7fb780` (Drive/OAuth de leitura e
 
 As caixas por secção abaixo representam aceitação integral, não ausência de implementação. Componentes internos não equivalem a funcionalidades ativadas na interface.
 
+## Ativação interna do kit — 09/11/2026
+
+Contrato e limites: [RECOVERY_KIT_ACTIVATION.md](RECOVERY_KIT_ACTIVATION.md).
+Issue: [RECOVERY_KIT_ACTIVATION.md](issues/RECOVERY_KIT_ACTIVATION.md).
+Ponto de retoma pedido pelo utilizador: [RETOMA.md](RETOMA.md).
+
+- [x] Preparar kit sem mutar o cofre; draft de dois minutos por documento, revisão/head/sessão/vínculo, com limites e limpeza em lock/cancelamento.
+- [x] Exigir código real e prova temporária da raiz/pares privados, mais confirmação explícita de gravação antes de ativar.
+- [x] Ativar autoridade/material/cofre/cache/fila atomicamente, preservar receipts recentes e retomar a mesma operação após abort/reinício.
+- [x] Remover kit com nova prova da master, conservando o histórico cifrado; não alegar que cópias antigas foram apagadas.
+- [x] Dez regressões Node e Chromium no worker real, com reinício do browser, replay, abertura do kit persistido e cancelamento em lock.
+- [ ] Rotas/UI públicas, apresentação/download/print do código e fecho por documento; rotação/recuperação globais e restante aceitação continuam pendentes.
+
 ## Entrega administrativa v2 — 09/11/2026
 
 Contrato e limites: [ADMINISTRATIVE_V2_DELIVERY.md](ADMINISTRATIVE_V2_DELIVERY.md).
