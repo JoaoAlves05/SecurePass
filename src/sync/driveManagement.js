@@ -58,7 +58,7 @@ export function createDriveManagement({ setup = driveSetup, adoption = authority
   async function review(owner) {
     const token = await adoption.review();
     if (token.relation !== 'fork') return { relation: token.relation, token: hold(owner, 'adoption', token) };
-    const fork = await forks.review(); return { relation: 'fork', keysDiffer: fork.keysDiffer, token: hold(owner, 'fork', fork) };
+    const fork = await forks.review(); return { relation: 'fork', remaining: fork.remaining, keysDiffer: fork.keysDiffer, token: hold(owner, 'fork', fork) };
   }
   return {
     status,

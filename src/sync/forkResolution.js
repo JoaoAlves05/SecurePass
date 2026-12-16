@@ -30,6 +30,15 @@ async function keptDevices(chain, left, right) {
   return [...new Set([...a.keys(), ...b.keys()])].filter(key => a.has(key) && b.has(key) ? a.get(key).publicKey === b.get(key).publicKey : !before.has(key)).map(key => ({ ...(a.get(key) || b.get(key)) }));
 }
 
+// Only the two joined branches enter the new signed state. Any other concurrent branch stays
+// untouched at the provider and is joined by the next review.
+async function joined(chain, heads) {
+  const nodes = new Map(await Promise.all(chain.map(async node => [await authorityDigest(node.payload), node])));
+  const keep = new Set(); const queue = [...heads];
+  while (queue.length) { const value = queue.pop(); if (keep.has(value)) continue; keep.add(value); queue.push(...nodes.get(value).payload.parents); }
+  return chain.filter(node => keep.has([...nodes].find(([, value]) => value === node)[0]));
+}
+
 // Resolves two concurrent administrative changes with proof of both passwords.
 // No branch wins by date: both stay in the signed graph under a new key.
 export function createForkResolution({ adoption = authorityAdoption, now = Date.now } = {}) {
@@ -37,13 +46,16 @@ export function createForkResolution({ adoption = authorityAdoption, now = Date.
   async function review(options) {
     const { found, snapshot, binding, reader } = await adoption.inspectAuthority(options);
     if (found.relation !== 'fork') throw new Error('There is no concurrent device change to resolve.');
-    const other = found.headPackets.filter(value => value.head !== found.localHead);
-    if (found.heads.length !== 2 || !found.heads.includes(found.localHead) || other.length !== 1) throw new Error('More than two concurrent changes were found. All of them were preserved. Adopt or resolve the others on their own devices first.');
+    // Several concurrent changes are joined two at a time, in a fixed order, so each step still
+    // needs both passwords. The next review picks up whatever is left.
+    const others = found.headPackets.filter(value => value.head !== found.localHead).sort((a, b) => a.head < b.head ? -1 : 1);
+    if (!found.heads.includes(found.localHead) || !others.length || others.length !== found.heads.length - 1) throw new Error('Some concurrent changes could not be read completely. All of them were preserved. Check again in a moment.');
+    const other = [others[0]]; const remaining = others.length - 1;
     const trust = { vaultId: binding.vaultId, rootFingerprint: snapshot.authority.rootFingerprint };
     const verified = await verifyAdministrationPublication2(other[0].body, { vaultId: binding.vaultId, revisionId: other[0].head }, trust);
     const content = await readContent({ reader, binding, graph: verified.graph, signal: options?.signal });
-    const token = Object.freeze({ localHead: found.localHead, remoteHead: other[0].head, keysDiffer: verified.state.payload.adminKey !== authorityState(await verifyAuthorityGraph(snapshot.authority.chain, trust)).payload.adminKey, expiresAt: now() + REVIEW_MS });
-    reviews.set(token, { found, snapshot, binding, packet: other[0], trust, content, expiresAt: token.expiresAt }); return token;
+    const token = Object.freeze({ remaining, localHead: found.localHead, remoteHead: other[0].head, keysDiffer: verified.state.payload.adminKey !== authorityState(await verifyAuthorityGraph(snapshot.authority.chain, trust)).payload.adminKey, expiresAt: now() + REVIEW_MS });
+    reviews.set(token, { found, snapshot, binding, packet: other[0], trust, content, remaining, expiresAt: token.expiresAt }); return token;
   }
   function resolve(passphrase, newPassphrase, token, { operationId, otherPassphrase }) {
     const held = reviews.get(token); if (!held) throw new Error('Review the concurrent changes again.');
@@ -76,14 +88,14 @@ export function createForkResolution({ adoption = authorityAdoption, now = Date.
           // The other branch's versions stay verifiable and can be merged afterwards.
           anchors: [reference, ...held.content.history.heads.map(value => revisionReference(held.content.history.verified.get(value)))],
           parents: [{ state, role: 'admin', privateKey: await unlockAdministrativeKey(administration.envelope, passphrase, record) }, { state: other.state, role: 'admin', privateKey: other.privateKey }],
-          chain: held.found.chain, rootFingerprint: previous.authority.rootFingerprint, operations: administration.operations, recovery: sharedKit ? { material: kit, state } : null,
+          chain: await joined(held.found.chain, [state.hash, other.state.hash]), rootFingerprint: previous.authority.rootFingerprint, operations: administration.operations, recovery: sharedKit ? { material: kit, state } : null,
           selectWriter: (next, bytes) => enrolledWriter(administration.localWriter, devices) ? rewrapWriter(administration.localWriter, record, active.bytes, next, bytes) : newWriter(crypto.randomUUID(), next, bytes),
           selectDevices: own => [...devices.filter(device => device.id !== own.id), own]
         });
         const epochChange = await reprotectCheckpoints(record, active.bytes, prepared.commit.nextRecord, prepared.bytes);
         await commitAdministration({ record, previous, ...prepared.commit, epochChange, validateCommit });
         reviews.delete(token); await activateEpoch(prepared.commit.nextRecord, prepared.entries, prepared.bytes, generation);
-        return { head: prepared.commit.state.hash, devices: prepared.commit.state.payload.devices.map(device => ({ ...device })), recoveryActive: prepared.commit.state.payload.recovery !== null, reviewContent: held.content.history.heads.length > 0 };
+        return { remaining: held.remaining, head: prepared.commit.state.hash, devices: prepared.commit.state.payload.devices.map(device => ({ ...device })), recoveryActive: prepared.commit.state.payload.recovery !== null, reviewContent: held.content.history.heads.length > 0 };
       } finally { owned.forEach(value => value.fill(0)); prepared?.bytes.fill(0); }
     });
   }

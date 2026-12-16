@@ -105,3 +105,17 @@ test('only versions this device replaced long ago are removed, by exact digest',
   assert.equal(f.server.deletes, retired.length - 1); assert.equal(f.server.files.length, count - f.server.deletes); assert.ok(f.server.files.includes(changed)); assert.equal(f.server.files.filter(file => file.appProperties.kind === 'authorization').length, administrative); assert.equal((await readSignedHistory(f.vaultId)).retired, undefined);
   await joined(f); assert.deepEqual(await all(), { shared: 'version 109' }); assert.equal((await readAdministration(f.vaultId)).administration.operations.length, 1);
 });
+test('three concurrent device changes are joined two at a time and nothing is lost', async () => {
+  const f = await first(); await joined(f); await deliverAll(f.server); const second = await dump(); const base = (await administrationStatus()).head; const adoption = createAuthorityAdoption(options(f.server));
+  await blank(); await f.setup.join(PASS, await f.setup.inspect(f.vaultId), choice('third')); await vault.storeCredential(entry('branch-a')); const thirdDevice = await dump();
+  await blank(); await f.setup.join(PASS, await f.setup.inspect(f.vaultId), choice('fourth')); await vault.storeCredential(entry('branch-c')); const fourthDevice = await dump();
+  await restore(second, PASS); await revokeDevice(PASS, { operationId: 'revoke', deviceId: 'first', expectedHead: base }); await vault.storeCredential(entry('branch-b')); await deliverAll(f.server); const local = await dump();
+  for (const device of [thirdDevice, fourthDevice]) { await restore(device, PASS); await deliverAll(f.server); }
+  await restore(local, PASS); const forks = createForkResolution({ adoption }); const FINAL = 'Fictional resolved master 321!';
+  const first_ = await forks.review(); assert.equal(first_.remaining, 1);
+  const one = await forks.resolve(PASS, FINAL, first_, { operationId: 'resolve-1' }); assert.equal(one.remaining, 1); await deliverAll(f.server);
+  const second_ = await forks.review(); assert.equal(second_.remaining, 0);
+  const two = await forks.resolve(FINAL, 'Fictional final master 654!', second_, { operationId: 'resolve-2', otherPassphrase: PASS }); assert.equal(two.remaining, 0);
+  assert.deepEqual(two.devices.map(device => device.id).sort(), ['fourth', 'second', 'third']); await deliverAll(f.server);
+  await assert.rejects(forks.review(), /no concurrent/); await mergeAll(f.server); assert.deepEqual(await names(), ['branch-a', 'branch-b', 'branch-c', 'shared']);
+});

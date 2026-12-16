@@ -131,12 +131,12 @@ async function check() {
   if (found.relation === 'fork') {
     const operationId = crypto.randomUUID();
     const result = await requestOperation({
-      title: 'Two devices changed this vault', confirmLabel: 'Keep both changes', busyLabel: 'Resolving…', description: 'Device or password changes were made in two places at the same time. Both sets of logins are kept. Choose a new master password for every device.',
+      title: found.remaining ? 'Several devices changed this vault' : 'Two devices changed this vault', confirmLabel: 'Keep both changes', busyLabel: 'Resolving…', description: `Device or password changes were made in ${found.remaining ? 'several places' : 'two places'} at the same time. ${found.remaining ? 'They are joined two at a time, and every change is kept. This step joins this device with one other.' : 'Both sets of logins are kept.'} Choose a new master password for every device.`,
       notice: { title: 'Removed devices stay removed', text: 'A device that either side removed will not be connected again.' },
       fields: [password('passphrase', 'Master password on this device'), ...(found.keysDiffer ? [password('otherPassphrase', 'Master password set on the other device')] : []), ...NEW_PASSWORD],
       submit: values => { matching(values); return request('DRIVE_DEVICES_RESOLVE', { token: found.token, operationId, passphrase: values.passphrase, otherPassphrase: values.otherPassphrase, newPassphrase: values.next }); }
     });
-    if (result) { showToast('Both changes were kept. Use the new password on your other devices.', 'success'); if (result.reviewContent) notice('Choose “Review Drive copies” to combine the logins saved on the other device.'); }
+    if (result) { showToast('Both changes were kept. Use the new password on your other devices.', 'success'); if (result.remaining) notice('Another change is still waiting. Choose “Check for changes” again to join it.'); else if (result.reviewContent) notice('Choose “Review Drive copies” to combine the logins saved on the other device.'); }
     return;
   }
   if (found.relation === 'remote-ahead') {

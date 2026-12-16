@@ -39,7 +39,7 @@ and administrative history are never removed.
 
 - A device absent so long that its last version was removed has no common base.
   Differences then require explicit choices.
-- More than two concurrent administrative changes cannot be resolved together.
+- More than two concurrent administrative changes are joined two at a time: each review resolves this device with one other branch (in a fixed order, with both passwords), leaves the rest untouched at the provider, and "Check for changes" is repeated until none remain.
 - A profile cannot connect while a fork is unresolved.
 - A linked vault cannot move to another Google account.
 - Reading stops at 256 unread versions or 64 MiB.
