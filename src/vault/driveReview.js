@@ -12,6 +12,9 @@ import { MAX_HISTORY_BYTES, MAX_HISTORY_RECORDS } from './authenticatedMerge.js'
 import { describeThreeWayMerge, discardThreeWayMerge } from './threeWayMerge.js';
 import { applyAuthenticatedMerge } from './mergeService.js';
 import { decryptPayloadWithKey } from './crypto.js';
+import { inspectContent2, planContentMerge2, decryptContent2, openEpochKeys, clearEpochKeys } from './driveMerge2.js';
+import { readSignedHistory } from '../sync/signedHistoryStore.js';
+import { readAdministration } from '../sync/administrationStore.js';
 
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 const uuid = value => typeof value === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(value);
@@ -83,6 +86,14 @@ export function createDriveReviewService({ makeReader = defaultReader } = {}) {
       catch { return { available: false }; }
     });
   }
+  async function inspect2(value, item, reader) {
+    const { packets } = await readSignedHistory(value.binding.vaultId);
+    return inspectContent2({ reader, binding: value.binding, packets, record: value.active.record, state: value.authorization, guard: () => guard(value, item), signal: item.controller.signal });
+  }
+  async function epochKeys(value) {
+    const { administration } = await readAdministration(value.binding.vaultId);
+    return openEpochKeys(value.active.record, value.active.bytes, administration, value.authorization);
+  }
   async function inspect(owner, token) {
     const item = register(owner, token);
     return (async () => {
@@ -91,6 +102,17 @@ export function createDriveReviewService({ makeReader = defaultReader } = {}) {
       try {
         guard(value, item);
         const reader = await makeReader(value.binding, { signal: item.controller.signal }); guard(value, item);
+        if (value.authorization.payload.version === 2) {
+          const found = await inspect2(value, item, reader); const keys = await epochKeys(value); const copies = []; let issues = found.issues;
+          try {
+            for (const revision of found.heads) {
+              try { const verified = found.history.verified.get(revision); const payload = await decryptContent2(verified, keys); guard(value, item); copies.push({ revision, updatedAt: verified.record.updatedAt, entryCount: payload.entries.length }); }
+              catch { guard(value, item); issues++; }
+            }
+          } finally { clearEpochKeys(keys); }
+          await recheck(value, item);
+          return { copies: copies.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.revision.localeCompare(b.revision)), issues };
+        }
         const files = inventory(await reader.list(value.binding, { signal: item.controller.signal }), value.binding.vaultId);
         const records = new Map(); const blocked = new Set(); let size = 0;
         for (const file of files) {
@@ -149,8 +171,14 @@ export function createDriveReviewService({ makeReader = defaultReader } = {}) {
         item.binding = value.binding;
         guard(value, item);
         const reader = await makeReader(value.binding, { signal: item.controller.signal }); guard(value, item);
-        const localPackets = await publicationStore.pendingPackets(value.binding); guard(value, item);
-        item.plan = await planDriveMerge({ reader, binding: value.binding, localPackets, local: value.active.record.revision, remote: revision, authorization: value.authorization, bytes: value.active.bytes, assertCurrent: () => guard(value, item), signal: item.controller.signal });
+        if (value.authorization.payload.version === 2) {
+          const inspection = await inspect2(value, item, reader); const keys = await epochKeys(value);
+          const live = { epoch: value.active.epoch, deadline: value.active.deadline };
+          try {
+            item.plan = await planContentMerge2({ inspection, record: value.active.record, remote: revision, keys, state: value.authorization, binding: value.binding,
+              guard: () => { item.controller.signal.throwIfAborted(); session.assertGeneration(live.epoch); if (live.deadline <= Date.now()) throw new Error('Vault is locked'); } });
+          } finally { clearEpochKeys(keys); }
+        } else item.plan = await planDriveMerge({ reader, binding: value.binding, localPackets: await publicationStore.pendingPackets(value.binding), local: value.active.record.revision, remote: revision, authorization: value.authorization, bytes: value.active.bytes, assertCurrent: () => guard(value, item), signal: item.controller.signal });
         await recheck(value, item);
         clearTimeout(item.timer); item.createdAt = Date.now(); item.expiresAt = item.plan.expiresAt;
         item.timer = setTimeout(() => { if (requests.get(token) === item) discard(token, owner); }, Math.max(0, item.expiresAt - Date.now()));

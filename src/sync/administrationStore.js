@@ -49,7 +49,7 @@ export async function commitAdministration({ record, previous, authority, admini
             if (signedPacket) {
               const target = nextRecord || record;
               if (record.version !== 3 || target.vaultId !== record.vaultId || !epochChange && target.keyEpoch !== record.keyEpoch || signedPacket.authorization !== authority.head || signedPacket.publication.vaultId !== record.vaultId || signedPacket.publication.revisionId !== target.revision) throw new Error('Administrative signed content mismatch.');
-              store.put(appendSignedHistory(history, signedPacket), signedHistoryKey(record.vaultId));
+              store.put(appendSignedHistory(history, signedPacket, new Set((state?.operations || []).map(operation => operation.publication.revisionId))), signedHistoryKey(record.vaultId));
             }
             if (nextRecord) {
               if (!signedPacket || nextRecord.revision === record.revision) throw new Error('Administrative content needs a new signed revision.');

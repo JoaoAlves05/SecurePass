@@ -1,6 +1,8 @@
-import { PUBLICATION_STATE_KEY, preparePublication, enqueuePublication } from '../sync/publicationModel.js';
+import { PUBLICATION_STATE_KEY, sameBinding, preparePublication, enqueuePublication } from '../sync/publicationModel.js';
 import { signedHistoryKey, appendSignedHistory } from '../sync/signedHistoryModel.js';
 import { VAULT_KEY, CHUNK_SIZE, SECUREPASS_DB_NAME, DB_VERSION, DB_STORE_NAME } from '../constants.js';
+
+const pendingRevisions = state => new Set((state?.operations || []).map(operation => operation.publication.revisionId));
 
 function handleRuntimeError(reject) {
   const err = chrome.runtime?.lastError;
@@ -111,7 +113,7 @@ export async function readLocalVaultRecordRaw() {
 
 export const CHECKPOINT_LIMIT = 3;
 
-export async function writeLocalVaultRecordRaw(record, expectedRevision, { pendingSync = false, recoveryRecords, expectedRecoveryRecords, historyOnly = false, saveCheckpoint = true, drivePublication, expectedDriveBinding, validateCommit, suspendDrive = false } = {}) {
+export async function writeLocalVaultRecordRaw(record, expectedRevision, { pendingSync = false, recoveryRecords, expectedRecoveryRecords, historyOnly = false, saveCheckpoint = true, drivePublication, expectedDriveBinding, validateCommit, suspendDrive = false, signedPackets = [], requireDrive } = {}) {
   const expectedDriveAuthorization = drivePublication?.authorization;
   if (expectedDriveAuthorization !== undefined && (typeof expectedDriveAuthorization !== 'string' || !/^[a-f0-9]{64}$/.test(expectedDriveAuthorization))) throw new Error('Invalid Drive authorization checkpoint.');
   const preparedDrive = drivePublication ? preparePublication(drivePublication.binding, drivePublication.publication, expectedDriveAuthorization) : null;
@@ -145,7 +147,18 @@ export async function writeLocalVaultRecordRaw(record, expectedRevision, { pendi
           store.put(record, VAULT_KEY);
           if (pendingSync) store.put({ revision: record.revision, vaultId: record.vaultId }, 'syncOutbox');
           else store.delete('syncOutbox');
-          if (preparedDrive || expectedDriveBinding !== undefined || suspendDrive) {
+          if (requireDrive) {
+            // Applies an already signed remote revision unchanged. Its packet and
+            // the current binding/authority are committed or rejected together.
+            const driveRequest = store.get(PUBLICATION_STATE_KEY); const authority = store.get(`driveAuthorization:${record.vaultId}`); const history = store.get(signedHistoryKey(record.vaultId));
+            history.onsuccess = () => {
+              try {
+                validateCommit?.(); const state = driveRequest.result;
+                if (!state?.enabled || !sameBinding(state.binding, requireDrive.binding) || authority.result?.head !== requireDrive.authorization) throw new Error('Drive binding or authorization changed. Review again.');
+                store.put(signedPackets.reduce((value, packet) => appendSignedHistory(value, packet, pendingRevisions(state)), history.result), signedHistoryKey(record.vaultId));
+              } catch (error) { failure = error; tx.abort(); }
+            };
+          } else if (preparedDrive || expectedDriveBinding !== undefined || suspendDrive) {
             const driveRequest = store.get(PUBLICATION_STATE_KEY);
             driveRequest.onsuccess = () => {
               try {
@@ -159,7 +172,7 @@ export async function writeLocalVaultRecordRaw(record, expectedRevision, { pendi
                   const finish = previousHistory => {
                     try {
                       validateCommit?.();
-                      if (record.version === 3) store.put(appendSignedHistory(previousHistory, preparedDrive), signedHistoryKey(record.vaultId));
+                      if (record.version === 3) store.put([...signedPackets, preparedDrive].reduce((value, packet) => appendSignedHistory(value, packet, pendingRevisions(state)), previousHistory), signedHistoryKey(record.vaultId));
                       enqueuePublication(state, preparedDrive); store.put(state, PUBLICATION_STATE_KEY);
                     } catch (error) { failure = error; tx.abort(); }
                   };

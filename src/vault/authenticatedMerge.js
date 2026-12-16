@@ -14,6 +14,9 @@ export function authenticatedMergeContext(plan) {
   return context;
 }
 
+// Protocol adapters register a plan only after authenticating its sources.
+export function registerAuthenticatedPlan(plan, context) { authenticatedPlans.set(plan, Object.freeze(context)); }
+
 function checkCurrent(guard) {
   const result = guard();
   if (result && typeof result.then === 'function') {

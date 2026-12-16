@@ -45,3 +45,12 @@ export async function restore(device, passphrase) {
   const record = await storage.readLocalVaultRecordRaw(); const opened = await crypt.decryptRecord(record, passphrase);
   await session.activate(record, opened.entries, opened.bytes, session.generation(), { authenticated: true }); opened.bytes.fill(0);
 }
+// Copies this device's storage as another enrolled device with its own writer key.
+export async function asDevice(id, envelope) {
+  return (await dump()).map(([key, value]) => {
+    const copy = structuredClone(value); const writer = { author: id, envelope };
+    if (key === 'drivePublicationState') copy.writer = writer;
+    if (key.startsWith('driveAdministration:')) copy.localWriter = writer;
+    return [key, copy];
+  });
+}

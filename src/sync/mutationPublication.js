@@ -6,7 +6,8 @@ import { readLocalVaultRecordRaw, recordRevision } from '../utils/storage.js';
 import * as session from '../vault/session.js';
 import { readSignedHistory } from './signedHistoryStore.js';
 import { requireAuthorityState } from './authorizationGraph.js';
-import { verifySignedRevision2, revisionReference } from './revisionProtocol2.js';
+import { revisionReference } from './revisionProtocol2.js';
+import { verifyContentHistory } from './contentHistory2.js';
 
 function guardSession({ epoch, deadline, authenticatedAt }, recent = false) {
   return () => {
@@ -35,7 +36,7 @@ export async function installLocalWriter(binding, author, envelope) {
   } finally { active.bytes.fill(0); }
 }
 
-export async function prepareMutationPublication(record, expectedRevision) {
+export async function prepareMutationPublication(record, expectedRevision, signedPackets = []) {
   const context = await publicationStore.context();
   if (!context.enabled) return { binding: null };
   if (context.binding?.vaultId !== record?.vaultId || !context.writer) throw new Error('Drive writer is not enrolled for this vault.');
@@ -50,10 +51,11 @@ export async function prepareMutationPublication(record, expectedRevision) {
     if (record.version === 3) {
       const graph = requireAuthorityState(authorization, { live: true }).graph;
       const history = await readSignedHistory(record.vaultId);
+      const { verified } = await verifyContentHistory([...history.packets, ...signedPackets.filter(packet => !history.packets.some(item => item.publication.revisionId === packet.publication.revisionId))], graph);
       for (const revision of record.parents) {
-        const found = history.packets.find(packet => packet.publication.revisionId === revision);
+        const found = verified.get(revision);
         if (!found) throw new Error('Authenticated signed parent is unavailable. Preserve this branch and review rebase.');
-        parents.push(revisionReference(await verifySignedRevision2(found.publication.body, found.publication, { graph })));
+        parents.push(revisionReference(found));
       }
     }
     const packet = await prepareSignedPublication(record, { binding: context.binding, author: context.writer.author, privateKey, authorization, parents });

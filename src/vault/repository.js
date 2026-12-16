@@ -28,7 +28,7 @@ export async function publishLocalRecord(record) {
 }
 export async function commitRecord(record, expected, options = {}) {
   const enabled = (await loadSettings()).useSync;
-  const prepared = options.drivePublication ? null : await prepareMutationPublication(record, expected);
+  const prepared = options.drivePublication ? null : await prepareMutationPublication(record, expected, options.signedPackets);
   if (options.requireDriveContext) {
     const packet = options.drivePublication || prepared?.packet;
     if (!packet || !sameBinding(packet.binding, options.requireDriveContext.binding) || packet.authorization !== options.requireDriveContext.authorization) throw new Error('Drive merge binding or authorization changed before commit. Review again.');

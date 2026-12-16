@@ -5,7 +5,22 @@ export const signedHistoryKey = vaultId => {
 };
 // Storage bookkeeping only; callers must authenticate each body against a
 // verified graph/reference before using it as a parent or historical content.
-export function appendSignedHistory(previous, packet) {
+// With `pending`, only the oldest already delivered or superseded prefix may be
+// retired. Nothing from the first pending operation onwards is ever removed.
+const RETAINED_PACKETS = 64; const RETIRE_AT = 96; const RETIRE_BYTES = 40 * 1024 * 1024;
+export function retireSignedHistory(value, pending) {
+  if (!value?.packets || !(pending instanceof Set)) return value;
+  const sizes = value.packets.map(packet => encoder.encode(packet.publication.body).length); let total = sizes.reduce((sum, size) => sum + size, 0);
+  if (value.packets.length < RETIRE_AT && total < RETIRE_BYTES) return value;
+  const protectedFrom = value.packets.findIndex(packet => pending.has(packet.publication.revisionId));
+  const limit = Math.min(protectedFrom < 0 ? Infinity : protectedFrom, value.packets.length - 2); let count = 0;
+  while (count < limit && (value.packets.length - count > RETAINED_PACKETS || total >= RETIRE_BYTES)) total -= sizes[count++];
+  return count ? { version: 2, packets: value.packets.slice(count) } : value;
+}
+export function appendSignedHistory(previous, packet, pending) {
+  return append(retireSignedHistory(previous, pending), packet);
+}
+function append(previous, packet) {
   const value = previous || { version: 2, packets: [] };
   if (value.version !== 2 || !Array.isArray(value.packets) || value.packets.length > 128) throw new Error('Signed history is damaged. Preserve it for recovery.');
   const publication = packet?.publication;
