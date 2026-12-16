@@ -37,11 +37,14 @@ and administrative history are never removed.
 
 ## Limits
 
-- A device absent so long that its last version was removed has no common base.
-  Differences then require explicit choices.
+- A device absent so long that the shared starting point was removed from Google Drive has no
+  common base. Every difference then becomes an explicit choice, and the review says why.
 - More than two concurrent administrative changes are joined two at a time: each review resolves this device with one other branch (in a fixed order, with both passwords), leaves the rest untouched at the provider, and "Check for changes" is repeated until none remain.
 - A profile cannot connect while a fork is unresolved.
-- A linked vault cannot move to another Google account.
+- A vault saved by a newer SecurePass is never opened, repaired, replaced or imported over; unlock explains why.
+- A linked vault cannot be transferred to another Google account. "Move to another Google account" starts a new,
+  unlinked vault from this device's logins and keeps the old vault as a recoverable copy; the old account is
+  never touched, and every device must do the same before joining the vault set up in the new account.
 - Reading stops at 256 unread versions or 64 MiB.
 - Evidence uses an emulated provider.
 

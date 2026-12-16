@@ -667,11 +667,13 @@ real rotation with only the new password. The provider is emulated.
 
 ## Drive lifecycle and management interface — 2026-12-16
 
-`npm test` **399/399 passed**; `npm run check` **216 modules passed**;
-`npm run package` and `git diff --check` clean. All **27** `test:*` browser
-suites passed, including the new `test:drive-vault-browser` (two Chromium
-profiles against a local emulated Drive, gate opened only in a disposable copy).
-New Node coverage: 7 content-merge tests and 10 setup/join/recovery/fork/
-retention tests. Not established: real Google authorization and quotas, physical
-authenticators, real sites, screen readers, independent protocol review.
-[Contract and limits](DRIVE_LIFECYCLE.md).
+`npm test` **410/410 passed**; `npm run check` **219 modules passed**. New Node coverage: content merge (7),
+setup/join/recovery/forks/retention/leaving an account/crowded queue/long absence (14), controller gate,
+ownership and pacing (3), unknown vault format (3) and a route test for every `DRIVE_` message. The Chromium
+scenario `test:drive-vault-browser` (two profiles, local emulated Drive, gate opened only in a disposable copy)
+covers setup, kit, joining, adoption, merge, offline error, password change, locked recovery, device removal,
+pause/resume, leaving for another account, ownership, 320/1200 px light and dark, and a ciphertext-only provider.
+Scenario-by-scenario evidence is in [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md). Not established: real Google
+authorization and quotas, physical authenticators, real sites, screen readers, independent protocol review.
+The design detector still reports one 3.9:1 text colour that was not located; contrast of soft text and
+placeholders was raised to 4.5:1.

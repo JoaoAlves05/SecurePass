@@ -314,62 +314,62 @@ SC01/SC02 foram fechados para criação local pelas regressões de cofre e percu
 
 - [x] **SC01** — Criar offline no primeiro dispositivo — Cofre local válido; Sync não é pré-requisito.
 - [x] **SC02** — Criar com passwords de confirmação diferentes — Não criar; permitir correção sem perder contexto não sensível.
-- [ ] **SC03** — Segundo dispositivo, conta/cofre/password corretos — Desbloqueio e inscrição verificáveis; mesma identidade/época.
-- [ ] **SC04** — Segundo dispositivo, password errada — Nenhuma criação, escrita ou substituição; tentativas limitadas localmente.
+- [x] **SC03** — Segundo dispositivo, conta/cofre/password corretos — Desbloqueio e inscrição verificáveis; mesma identidade/época. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC04** — Segundo dispositivo, password errada — Nenhuma criação, escrita ou substituição; tentativas limitadas localmente. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC05** — Password correta mas dados adulterados — Rejeitar; não atribuir automaticamente a culpa à password.
-- [ ] **SC06** — Conta Google errada — Mostrar identidade e permitir mudar; não recriar o cofre conhecido.
-- [ ] **SC07** — Sem rede/erro ao descobrir — Estado desconhecido, nunca “cofre vazio”.
+- [x] **SC06** — Conta Google errada — Mostrar identidade e permitir mudar; não recriar o cofre conhecido. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC07** — Sem rede/erro ao descobrir — Estado desconhecido, nunca “cofre vazio”. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC08** — Nenhum cofre após listagem completa — Criação apenas explícita; alternativa de backup/conta.
-- [ ] **SC09** — Dois primeiros dispositivos criam ao mesmo tempo — Duas identidades conservadas; seleção explícita.
-- [ ] **SC10** — Local e remoto diferentes, passwords diferentes — Autenticar ambos para merge; preservar destino e origens.
+- [x] **SC09** — Dois primeiros dispositivos criam ao mesmo tempo — Duas identidades conservadas; seleção explícita. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC10** — Local e remoto diferentes, passwords diferentes — Autenticar ambos para merge; preservar destino e origens. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC11** — Password igual em dois cofres distintos — Não confundir identidades nem juntar automaticamente.
-- [ ] **SC12** — Cancelar/desligar/fechar a meio do onboarding — Sem vínculo parcial de escrita; staging seguro e retoma clara.
+- [x] **SC12** — Cancelar/desligar/fechar a meio do onboarding — Sem vínculo parcial de escrita; staging seguro e retoma clara. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC13** — Vários cofres ou vários heads no catálogo — Enumerar/selecionar; nenhuma escolha por data/nome.
-- [ ] **SC14** — Dispositivo conhecido usa password antiga após rotação — Preservar ramo antigo e pedir password atual para publicar.
-- [ ] **SC15** — Edições offline durante rotação noutro dispositivo — Rebase autenticado após novo desbloqueio; sem perda.
-- [ ] **SC16** — Duas rotações/administrações concorrentes — Conflito explícito, sem vencedor por relógio/contador isolado.
+- [x] **SC14** — Dispositivo conhecido usa password antiga após rotação — Preservar ramo antigo e pedir password atual para publicar. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC15** — Edições offline durante rotação noutro dispositivo — Rebase autenticado após novo desbloqueio; sem perda. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC16** — Duas rotações/administrações concorrentes — Conflito explícito, sem vencedor por relógio/contador isolado. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC17** — Falha em cada fase da rotação — Retoma da mesma operação; informar password/época efetivas.
 - [ ] **SC18** — Password esquecida, biometria/dispositivo acessível — Exportar dados com verificação; sem poderes administrativos implícitos.
-- [ ] **SC19** — Kit correto/errado/incompleto — Recuperar apenas com prova válida e dados disponíveis.
+- [x] **SC19** — Kit correto/errado/incompleto — Recuperar apenas com prova válida e dados disponíveis. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC20** — Sem qualquer password/chave/backup — Não conceder acesso; novo cofre independente só por escolha.
 - [ ] **SC21** — Kit roubado ou password comprometida — Procedimento de rotação e limites históricos comunicados.
-- [ ] **SC22** — Mudanças em entradas diferentes — Merge automático validado e convergente.
-- [ ] **SC23** — Mesma entrada muda em dois/três dispositivos — Conflito com manter ambas sem ultrapassar campos nem duplicar repetidamente.
-- [ ] **SC24** — Eliminar contra editar/criar offline antigo — Tombstone/conflito; nenhuma ressurreição silenciosa.
-- [ ] **SC25** — Dispositivo volta depois de checkpoint/90 dias — Trabalho preservado; rebase/seleção, sem escrita cega.
-- [ ] **SC26** — Retirar dispositivo e receber escrita desse autor — Rejeitar nova revisão; preservar dados antigos para exportação local.
-- [ ] **SC27** — Dispositivo novo sem fonte independente recebe história antiga válida — Não prometer frescura demonstrada; comparação/checkpoint quando disponíveis.
-- [ ] **SC28** — Upload termina no servidor mas resposta perde-se — Encontrar/verificar pelo ID lógico; sem duplicação funcional.
+- [x] **SC22** — Mudanças em entradas diferentes — Merge automático validado e convergente. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC23** — Mesma entrada muda em dois/três dispositivos — Conflito com manter ambas sem ultrapassar campos nem duplicar repetidamente. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC24** — Eliminar contra editar/criar offline antigo — Tombstone/conflito; nenhuma ressurreição silenciosa. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC25** — Dispositivo volta depois de checkpoint/90 dias — Trabalho preservado; rebase/seleção, sem escrita cega. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC26** — Retirar dispositivo e receber escrita desse autor — Rejeitar nova revisão; preservar dados antigos para exportação local. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC27** — Dispositivo novo sem fonte independente recebe história antiga válida — Não prometer frescura demonstrada; comparação/checkpoint quando disponíveis. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC28** — Upload termina no servidor mas resposta perde-se — Encontrar/verificar pelo ID lógico; sem duplicação funcional. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC29** — Falha local/remote em cada fronteira e restart do worker — Commit/outbox coerentes; sem falso rollback ou sucesso distribuído.
-- [ ] **SC30** — Ficheiro parcial/corrompido junto de versões válidas — Quarentena; local utilizável; sem compactar dependência incerta.
+- [x] **SC30** — Ficheiro parcial/corrompido junto de versões válidas — Quarentena; local utilizável; sem compactar dependência incerta. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC31** — Quotas, 401, 403, 404, 429, 5xx e autorização revogada — Estado e retry corretos por motivo; sem loops de OAuth ou perda local.
-- [ ] **SC32** — Sync desligado por UI ou handler direto — Nenhum novo pedido remoto de escrita/limpeza/retry.
-- [ ] **SC33** — Desligar/mudar conta durante upload — Invalidar vínculo, informar resultado incerto e não transferir outbox.
-- [ ] **SC34** — Repetição, reordenação e três perfis — Mesmos resultados para mesmas decisões; conflitos não desaparecem.
+- [x] **SC32** — Sync desligado por UI ou handler direto — Nenhum novo pedido remoto de escrita/limpeza/retry. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC33** — Desligar/mudar conta durante upload — Invalidar vínculo, informar resultado incerto e não transferir outbox. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC34** — Repetição, reordenação e três perfis — Mesmos resultados para mesmas decisões; conflitos não desaparecem. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC35** — Cofre, campos, UTF-8, ficheiros e KDF nos limites — Aceitar válidos; rejeitar excedidos antes de efeitos/uso descontrolado de recursos.
-- [ ] **SC36** — Backup exportado no limite e restauro em perfil novo — Round-trip exato sem Google; sem exigir cofre prévio.
-- [ ] **SC37** — Backup com password errada/versão desconhecida/JSON hostil — Erro controlado, sem alterar destino nem executar conteúdo.
-- [ ] **SC38** — Preview muda de origem/destino antes do commit — Invalidar/recalcular; nenhuma decisão aplicada a outra revisão.
-- [ ] **SC39** — Restaurar snapshot enquanto chegam novas gravações — Identidade estável; restaurar o selecionado ou pedir nova seleção.
+- [x] **SC36** — Backup exportado no limite e restauro em perfil novo — Round-trip exato sem Google; sem exigir cofre prévio. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC37** — Backup com password errada/versão desconhecida/JSON hostil — Erro controlado, sem alterar destino nem executar conteúdo. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC38** — Preview muda de origem/destino antes do commit — Invalidar/recalcular; nenhuma decisão aplicada a outra revisão. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC39** — Restaurar snapshot enquanto chegam novas gravações — Identidade estável; restaurar o selecionado ou pedir nova seleção. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [x] **SC40** — Recovery legacy grande e exportação em lote nova — Leitor de 256 MiB/100 registos, AbortSignal e lote guiado com um ficheiro de até 16 MiB de cada vez; cancelamento/lock/digest e round-trip de cada download exercitados em `recoveryArchive.test.js`, `recoveryExport.test.js` e respetivas suites Chromium. Limites e alcance em VALIDATION.md.
-- [ ] **SC41** — Wipe com cofre corrompido, ausente e remoto indisponível — Eliminação local explícita possível; remoto preservado.
+- [x] **SC41** — Wipe com cofre corrompido, ausente e remoto indisponível — Eliminação local explícita possível; remoto preservado. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC42** — Eliminação remota interrompida e dispositivo offline regressa — Alcance/pendências claros; nenhuma promessa de apagamento físico global.
-- [ ] **SC43** — Compactação com novo ramo/upload/dispositivo antigo — Preservar heads/cópias necessárias e respeitar checkpoint.
+- [x] **SC43** — Compactação com novo ramo/upload/dispositivo antigo — Preservar heads/cópias necessárias e respeitar checkpoint. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC44** — Lock/auto-lock durante password, merge, export ou biometria — Cancelar texto em claro; nenhuma sessão reativada por operação velha.
-- [ ] **SC45** — Reduzir timeout, suspensão e restart — Prazo efetivo imediato; Sync/status não renovam atividade.
+- [x] **SC45** — Reduzir timeout, suspensão e restart — Prazo efetivo imediato; Sync/status não renovam atividade. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC46** — PRF ausente/cancelado, reinstalação e chave rodada — Password disponível; nova inscrição; sem bypass nem biometria transferida.
-- [ ] **SC47** — Assinatura, cadeia ou época forjadas; escritor revogado — Rejeitar antes de aplicar; nenhuma alteração de autoridade por metadados soltos.
-- [ ] **SC48** — Gravações de settings em corrida com Sync/dois separadores — Sem reverter vínculo; respostas/UI reconciliadas por revisão.
-- [ ] **SC49** — Settings inválidos, falha anterior e sucesso posterior — Reparação conservadora; reset/recuperação acessíveis; tema/gerador coerentes.
+- [x] **SC47** — Assinatura, cadeia ou época forjadas; escritor revogado — Rejeitar antes de aplicar; nenhuma alteração de autoridade por metadados soltos. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC48** — Gravações de settings em corrida com Sync/dois separadores — Sem reverter vínculo; respostas/UI reconciliadas por revisão. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC49** — Settings inválidos, falha anterior e sucesso posterior — Reparação conservadora; reset/recuperação acessíveis; tema/gerador coerentes. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC50** — Restauro/clear/import alteram status — Toggle, contadores, seleção e botões refletem estado efetivo.
 - [ ] **SC51** — Duplo clique, vários diálogos, Escape, fecho e leitor de ecrã — Exclusão/cancelamento/foco previsíveis; sem promessas pendentes esquecidas.
 - [ ] **SC52** — Clipboard/cache HIBP durante lock/wipe/clear — Não apagar conteúdo alheio nem repovoar estado eliminado por pedido antigo.
 - [ ] **SC53** — Legacy e v2 coexistem; múltiplas passwords e heads — Inventário completo, autenticação separada e preservação das fontes.
 - [ ] **SC54** — Migração interrompida e dispositivo antigo publica depois — Retoma idempotente; alteração tardia não é ignorada nem aplicada silenciosamente.
-- [ ] **SC55** — Cliente antigo recebe versão nova e downgrade da extensão — Não gravar formato desconhecido; oferecer atualização/exportação compatível.
-- [ ] **SC56** — Tokens/segredos em logs, mensagens, export e content scripts — Ausência comprovada; apenas contextos de gestão autorizados.
+- [x] **SC55** — Cliente antigo recebe versão nova e downgrade da extensão — Não gravar formato desconhecido; oferecer atualização/exportação compatível. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
+- [x] **SC56** — Tokens/segredos em logs, mensagens, export e content scripts — Ausência comprovada; apenas contextos de gestão autorizados. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **SC57** — Sessão Google perdida, dados remotos apagados ou disco cheio — Cofre acessível preservado; diagnóstico e backup/restauro independentes.
-- [ ] **SC58** — Identidade/fingerprint de cofre não corresponde à fonte confiável — Bloquear ligação/substituição até decisão verificada; não aceitar só pelo nome.
+- [x] **SC58** — Identidade/fingerprint de cofre não corresponde à fonte confiável — Bloquear ligação/substituição até decisão verificada; não aceitar só pelo nome. Evidência emulada: [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md).
 - [ ] **AF01** — Cofre bloqueado, com/sem biometria — Nenhum nome/contagem guardada antes de autenticar; biometria inicia uma vez quando configurada; password direta quando ausente.
 - [ ] **AF02** — Sucesso biométrico ou password correta — Lista apenas da origem atual; escolha explícita mesmo para uma conta; um clique preenche sem nova autenticação ou submit.
 - [x] **AF03** — Cofre já desbloqueado — Lista direta e preenchimento imediato; nenhum prompt biométrico redundante.
@@ -404,29 +404,29 @@ Evidência histórica de 04/11: **147 testes Node aprovados**. Check: **96 módu
 
 Cada SD deve ser reconciliado com as correções posteriores, testes persistentes, falhas injetadas e resultado de aceitação. Não assumir que o defeito da revisão original ainda existe.
 
-- [ ] SD01 — Merge pode gravar um cofre que deixa de desbloquear
-- [ ] SD02 — Resolver uma versão retira outras versões da lista de conflitos
-- [ ] SD03 — Publicação remota com Sync desligado e download com efeitos globais
+- [x] SD01 — Merge pode gravar um cofre que deixa de desbloquear Evidência: settingsData SC10/23/34.
+- [x] SD02 — Resolver uma versão retira outras versões da lista de conflitos Evidência: settingsData SC10/23/34.
+- [x] SD03 — Publicação remota com Sync desligado e download com efeitos globais Evidência: settingsData SC32, SC29/31/32.
 - [ ] SD04 — Falta de espaço que compactação e Retry não resolvem
-- [ ] SD05 — Manifesto pode exceder quota individual
-- [ ] SD06 — Gravação de preferências pode reverter uma transição Sync
+- [x] SD05 — Manifesto pode exceder quota individual Evidência: syncSetup and settingsData SC35.
+- [x] SD06 — Gravação de preferências pode reverter uma transição Sync Evidência: settingsData SC48/49.
 - [ ] SD07 — Recovery exportado pode ser recusado pelo próprio importador
-- [ ] SD08 — Uma geração incompleta bloqueia toda a leitura remota
+- [x] SD08 — Uma geração incompleta bloqueia toda a leitura remota Evidência: syncSetup valid restore beside an incomplete copy.
 - [ ] SD09 — Uploads abandonados e Retry sem verificação completa
 - [ ] SD10 — Transições parcialmente aplicadas entre vários armazenamentos
-- [ ] SD11 — Recuperação/eliminação local podem depender de dados remotos ou corrompidos
-- [ ] SD12 — Restauração deixa o interruptor e texto Sync incorretos
-- [ ] SD13 — Contadores e controlos Sync/Recovery ficam desatualizados
-- [ ] SD14 — Pending não identifica a revisão a publicar
-- [ ] SD15 — Alterar auto-lock não atualiza a sessão atual
-- [ ] SD16 — Atualizações remotas lineares exigem resolução manual
+- [x] SD11 — Recuperação/eliminação local podem depender de dados remotos ou corrompidos Evidência: backupAdvanced force erase and local status.
+- [x] SD12 — Restauração deixa o interruptor e texto Sync incorretos Evidência: test:settings-browser.
+- [x] SD13 — Contadores e controlos Sync/Recovery ficam desatualizados Evidência: test:settings-browser.
+- [x] SD14 — Pending não identifica a revisão a publicar Evidência: settingsData encrypted outbox per revision.
+- [x] SD15 — Alterar auto-lock não atualiza a sessão atual Evidência: settingsData SC45.
+- [x] SD16 — Atualizações remotas lineares exigem resolução manual Evidência: contentMerge2 newer remote applied unchanged.
 - [ ] SD17 — Legacy fica invisível quando surge uma geração v2
 - [ ] SD18 — Import normal não restaura diretamente numa instalação nova
 - [ ] SD19 — Preview e conflitos de importação insuficientes
 - [ ] SD20 — Operações e diálogos incompatíveis podem sobrepor-se
 - [ ] SD21 — Rollback das preferências não reconcilia todos os consumidores
-- [ ] SD22 — Settings inválidos interrompem o arranque e o próprio Reset
-- [ ] SD23 — Snapshot escolhido por índice mutável
+- [x] SD22 — Settings inválidos interrompem o arranque e o próprio Reset Evidência: settingsData SC48/49.
+- [x] SD23 — Snapshot escolhido por índice mutável Evidência: settingsData SC39.
 
 ## Dependências externas e condições de release
 
