@@ -635,3 +635,20 @@ The printed code is never stored. No public route/UI invokes the controller;
 production Drive writes stay blocked and no migration ran. Global rotation/
 recovery, public onboarding, Google/hardware acceptance and independent review
 remain open. [Activation boundaries](RECOVERY_KIT_ACTIVATION.md).
+
+
+## Received authority discovery and adoption — 2026-12-16
+
+`npm test` **373/373 passed**; `npm run check` **198 modules passed**. Nine new
+regressions cover adoption followed by normal editing, retained queue/history,
+forks, received self-revocation, missing/altered/changing remote files, wrong
+password, expiry, changed authority, lock rollback/retry, undelivered local state,
+independent root requirements and refusal of a validly signed rotation.
+
+`test:authority-adoption-browser` passed with two isolated Chromium profiles,
+real WebCrypto/IndexedDB and an emulated provider: adoption, editing, page reload
+and a preserved fork. The second profile starts from a copy of the first one's
+storage, so this is not new-device onboarding. Administration v1/v2, both
+delivery suites, recovery activation, protocol-v2, general/virtual-PRF and
+Settings browser suites, plus packaging, also passed. No real Google, hardware or
+independent review acceptance. [Contract and limits](AUTHORITY_ADOPTION.md).

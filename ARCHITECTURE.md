@@ -278,3 +278,10 @@ Independent session lock subscribers clear drafts and complete durable revocatio
 even if another observer fails. No public route/UI invokes the controller yet.
 [Activation boundaries](docs/RECOVERY_KIT_ACTIVATION.md),
 [requested continuation point](docs/RETOMA.md).
+
+`sync/authorityDiscovery.js` reads and verifies the complete administrative-v2
+inventory against an independent root and classifies it against local authority.
+`sync/authorityAdoption.js` reviews outside the vault lock, then atomically adopts
+a same-epoch descendant with master proof, carrying content forward under the new
+authority. Forks and rotations are refused without local changes. No public route
+invokes either module. [Adoption contract](docs/AUTHORITY_ADOPTION.md).
