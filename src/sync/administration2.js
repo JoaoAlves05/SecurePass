@@ -1,7 +1,8 @@
 import { createAdministrativeKey, createDeviceKey, unlockAdministrativeKey, unlockDeviceKey } from './signingKeyProtection.js';
 import { signingKeyFingerprint } from './signedProtocol.js';
 import { createAuthorityState, verifyAuthorityGraph, authorityState, authorityDigest, requireAuthorityState } from './authorizationGraph.js';
-import { protectionDigest, canonicalRecord3, createSignedRevision2, verifySignedRevision2, revisionReference, anchorReferences } from './revisionProtocol2.js';
+import { protectionDigest, canonicalRecord3, createSignedRevision2, revisionReference } from './revisionProtocol2.js';
+import { verifyContentHistory } from './contentHistory2.js';
 import { readSignedHistory } from './signedHistoryStore.js';
 import { encryptEntries } from '../vault/crypto.js';
 import { vaultProtectionFromRecord } from './vaultProtection.js';
@@ -17,6 +18,25 @@ function append(previous, envelope, operation, writer) {
 async function packetFor(record, writer, privateKey, state, parents = []) {
   const body = await createSignedRevision2(record, { author: writer.author, privateKey, state, parents });
   return { authorization: state.hash, publication: { vaultId: record.vaultId, revisionId: record.revision, body } };
+}
+// Edits made while publication was paused are unsigned. This device may carry
+// them forward from its last authenticated revision, but never invent signatures
+// for the intermediate states.
+export async function currentContentReference(record, state) {
+  const { packets } = await readSignedHistory(record.vaultId); const { graph } = requireAuthorityState(state, { live: true });
+  const stored = packets.find(packet => packet.publication.revisionId === record.revision);
+  const source = stored || packets.at(-1);
+  if (!source) throw new Error('Current signed content is unavailable. Preserve the branch and review rebase.');
+  const original = (await verifyContentHistory(packets, graph)).verified.get(source.publication.revisionId);
+  if (!original) throw new Error('Current historical content has no authenticated administrative anchor.');
+  if (stored && JSON.stringify(original.record) !== JSON.stringify(canonicalRecord3(record))) throw new Error('Current signed content differs from the local record.');
+  return { reference: revisionReference(original), signed: Boolean(stored) };
+}
+export function withAnchor(current, reference) {
+  const anchors = [...current]; const existing = anchors.find(value => value.revision === reference.revision);
+  if (existing && JSON.stringify(existing) !== JSON.stringify(reference)) throw new Error('Conflicting authenticated content anchor.');
+  if (!existing) anchors.push({ ...reference });
+  return anchors.sort((a, b) => a.revision < b.revision ? -1 : 1);
 }
 export async function verifyAdministration2(snapshot, record) {
   if (snapshot.authority?.format !== 2 || snapshot.administration?.version !== 2 || !Array.isArray(snapshot.administration.operations) || snapshot.administration.operations.length > 256 || snapshot.administration.operations.filter(value => value.phase !== 'published').length > 32) throw new Error('Administrative-v2 state is damaged. Preserve it for recovery.');
@@ -60,17 +80,7 @@ async function prepareChange2(kind, passphrase, input, record, active, previous,
   if (protectedKey?.publicKey !== state.payload.adminKey) throw new Error('Current administrative private key unavailable. Use recovery.');
   const privateKey = await unlockAdministrativeKey(protectedKey, passphrase, record);
   const devices = changes.devices || state.payload.devices;
-  const history = await readSignedHistory(record.vaultId);
-  const stored = history.packets.find(packet => packet.publication.revisionId === record.revision);
-  if (!stored) throw new Error('Current signed content is unavailable. Preserve the branch and review rebase.');
-  const reference = stored.authorization === state.hash ? undefined : anchorReferences(state).find(value => value.revision === record.revision);
-  if (stored.authorization !== state.hash && !reference) throw new Error('Current historical content has no authenticated administrative anchor.');
-  const original = await verifySignedRevision2(stored.publication.body, stored.publication, { graph: requireAuthorityState(state, { live: true }).graph, reference });
-  if (JSON.stringify(original.record) !== JSON.stringify(canonicalRecord3(record))) throw new Error('Current signed content differs from the local record.');
-  const parent = revisionReference(original); const anchors = [...state.payload.contentAnchors];
-  const existing = anchors.find(value => value.revision === parent.revision);
-  if (existing && JSON.stringify(existing) !== JSON.stringify(parent)) throw new Error('Conflicting authenticated content anchor.');
-  if (!existing) anchors.push({ ...parent }); anchors.sort((a, b) => a.revision < b.revision ? -1 : 1);
+  const { reference: parent } = await currentContentReference(record, state); const anchors = withAnchor(state.payload.contentAnchors, parent);
   const signed = await createAuthorityState({ ...state.payload, ...changes, revision: crypto.randomUUID(), parents: [state.hash], reason: kind, devices, contentAnchors: anchors }, [{ parent: state.hash, role: 'admin', privateKey }]);
   const chain = [...previous.authority.chain, signed];
   const next = authorityState(await verifyAuthorityGraph(chain, { vaultId: record.vaultId, rootFingerprint: previous.authority.rootFingerprint, checkpoint: state.hash, expectedHead: await authorityDigest(signed.payload) }));
@@ -84,7 +94,7 @@ async function prepareChange2(kind, passphrase, input, record, active, previous,
   else if (recoveryMaterial !== undefined) result.administration.recoveryMaterial = recoveryMaterial;
   if (retained) {
     const signer = await unlockDeviceKey(retained.envelope, active.bytes, record);
-    result.nextRecord = await encryptEntries(record, active.entries, active.bytes);
+    result.nextRecord = await encryptEntries(record, active.entries, active.bytes, [parent.revision]);
     result.signedPacket = await packetFor(result.nextRecord, retained, signer, next, [parent]);
   }
   return result;

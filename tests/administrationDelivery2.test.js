@@ -15,6 +15,7 @@ const { createAdministrationRuntime } = await import('../src/sync/administration
 const signatures = await import('../src/sync/signedProtocol.js'); const signingProtection = await import('../src/sync/signingKeyProtection.js');
 const auth = await import('../src/sync/authorizationGraph.js'); const revisions = await import('../src/sync/revisionProtocol2.js');
 const kits = await import('../src/sync/recoveryKit.js'); const history = await import('../src/sync/keyHistory.js');
+const { readSignedHistory } = await import('../src/sync/signedHistoryStore.js');
 const PASS = 'Fictional protocol2 delivery master 123!';
 beforeEach(async () => { await vault.lockVault(); resetStorage(); });
 async function setup() {
@@ -103,14 +104,20 @@ test('complete v2 authority is delivered before content; content read-back uses 
   assert.ok(server.files.slice(1).every(file => JSON.parse(file.body).payload.version === 2));
   assert.equal((await worker.run()).idle, true); assert.equal((await readAdministration(f.record.vaultId)).publication.operations.length, 0);
 });
-test('reverse stored DAG order still yields exact ancestor subsets and preserves stale content for rebase', async () => {
+test('reverse stored DAG order still yields exact ancestor subsets; old content is delivered only as authenticated ancestry', async () => {
   const f = await setup(); await enroll(f); const snapshot = await readAdministration(f.record.vaultId); snapshot.authority.chain.reverse();
   await rawWrite(`driveAuthorization:${f.record.vaultId}`, snapshot.authority);
   const queue = createAdministrationDeliveryStore(f.binding); const first = await queue.next(); assert.equal(first.chain.length, 1);
   const server = provider(); const worker = createDriveRuntime({ writesReviewed: () => true, assertAccount: async () => {}, getToken: async () => 'fictional-token', fetchImpl: server.fetchImpl });
   assert.equal((await worker.run()).administrative, true); assert.equal((await queue.next()).chain.length, 2);
-  assert.equal((await worker.run()).administrative, true); assert.equal((await worker.run()).rebaseRequired, true);
-  assert.equal(server.files.length, 2); assert.equal((await readAdministration(f.record.vaultId)).publication.operations.length, 2);
+  assert.equal((await worker.run()).administrative, true);
+  const key = `driveSignedHistory:${f.record.vaultId}`; const { packets } = await readSignedHistory(f.record.vaultId);
+  // Without its authenticated descendant the old packet is only an old signature.
+  await rawWrite(key, { version: 2, packets: packets.slice(0, 1).map(packet => ({ ...packet, publication: { ...packet.publication, body: packet.publication.body.replace('"author":"first"', '"author":"other"') } })) });
+  assert.equal((await worker.run()).rebaseRequired, true); assert.equal(server.files.length, 2); assert.equal((await readAdministration(f.record.vaultId)).publication.operations.length, 2);
+  await rawWrite(key, { version: 2, packets });
+  assert.equal((await worker.run()).revisionId, f.record.revision); assert.equal((await worker.run()).published, true);
+  assert.equal(server.files.length, 4); assert.equal((await readAdministration(f.record.vaultId)).publication.operations.length, 0);
 });
 test('kit and historical envelopes survive canonical administrative serialization and master opening', async () => {
   const f = await setup(); const graph = await auth.verifyAuthorityGraph(f.snapshot.authority.chain, { ...f.trust, expectedHead: f.first.head }); const state = auth.authorityState(graph);

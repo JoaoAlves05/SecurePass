@@ -4,6 +4,16 @@ Atualizada em 09/11/2026. Fonte: [SYNC_DATA_PLAN.md](SYNC_DATA_PLAN.md), versão
 
 Uma caixa marcada exige implementação e evidência indicada. Caixas abertas incluem trabalho parcial e aceitação ainda não demonstrada. Os incrementos existentes estão descritos em [SETTINGS_UX_IMPLEMENTATION.md](SETTINGS_UX_IMPLEMENTATION.md); resultados históricos em [VALIDATION.md](VALIDATION.md) não equivalem a testes desta execução.
 
+## Rotação e recuperação globais — 16/12/2026
+
+Contrato e limites: [GLOBAL_ROTATION.md](GLOBAL_ROTATION.md).
+
+- [x] Rotação atómica de raiz, proteção, administração, writer, checkpoints, histórico de chaves, kit e conteúdo assinado, com replay.
+- [x] Recuperação com kit num cofre bloqueado; kit consumido e código antigo recusado.
+- [x] Adoção de rotação recebida só com a password nova, preservando edições locais por enviar.
+- [x] Entrega de conteúdo de autoridade anterior apenas quando é ancestral autenticado.
+- [ ] Rotas/UI e aceitação Google/hardware/independente.
+
 ## Descoberta e adoção de autoridade recebida — 16/12/2026
 
 Contrato e limites: [AUTHORITY_ADOPTION.md](AUTHORITY_ADOPTION.md).

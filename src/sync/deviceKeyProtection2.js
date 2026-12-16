@@ -41,3 +41,15 @@ export async function unlockDeviceKey2(value, bytes, expected) {
   const root = new Uint8Array(bytes);
   try { return await unwrap(envelope, await wrappingKey(root, envelope)); } finally { root.fill(0); }
 }
+// Keeps the enrolled public key while moving its private half to a new epoch root.
+export async function rewrapDeviceKey2(value, oldBytes, oldContext, newBytes, newContext) {
+  const envelope = canonical(value, oldContext);
+  if (!(newBytes instanceof Uint8Array) || newBytes.length !== 32 || !identity(newContext?.keyEpoch) || newContext.vaultId !== envelope.vaultId || newContext.keyEpoch === envelope.keyEpoch) throw new Error('A new epoch of the same vault is required.');
+  const source = new Uint8Array(oldBytes); const target = new Uint8Array(newBytes); let raw;
+  try {
+    const next = { ...envelope, keyEpoch: newContext.keyEpoch, keyId: crypto.randomUUID(), keySalt: encodeKey(crypto.getRandomValues(new Uint8Array(32))) };
+    raw = new Uint8Array(await open(envelope.protectedKey, await wrappingKey(source, envelope), context(envelope)));
+    const key = await wrappingKey(target, next); next.protectedKey = await seal(raw, key, context(next));
+    return { envelope: next, privateKey: await unwrap(next, key) };
+  } finally { source.fill(0); target.fill(0); raw?.fill(0); }
+}

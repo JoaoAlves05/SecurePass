@@ -285,3 +285,9 @@ inventory against an independent root and classifies it against local authority.
 a same-epoch descendant with master proof, carrying content forward under the new
 authority. Forks and rotations are refused without local changes. No public route
 invokes either module. [Adoption contract](docs/AUTHORITY_ADOPTION.md).
+
+`sync/globalRotation.js` replaces the content epoch, administrative key and every
+retained local protection in one transaction, by master or recovery-kit proof.
+`sync/epochTransition.js` holds the shared reprotection steps, and
+`sync/contentHistory2.js` authenticates content ancestry from current writers and
+administrative anchors. [Rotation contract](docs/GLOBAL_ROTATION.md).

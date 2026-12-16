@@ -22,6 +22,11 @@ function inventory(files, vaultId) {
   return selected.sort((a, b) => a.id < b.id ? -1 : 1);
 }
 
+function contentInventory(files, vaultId) {
+  const revisions = files.filter(file => file.appProperties?.vaultId === vaultId && (file.appProperties.kind ?? 'revision') === 'revision').map(file => file.appProperties.revisionId);
+  return [...new Set(revisions)].sort();
+}
+
 // Read-only. Either every administrative packet of the bound vault is read and
 // verified against the caller's independent trust, or the whole discovery fails.
 // A complete listing still cannot prove that the provider returned fresh data.
@@ -42,7 +47,10 @@ export async function discoverAuthority({ reader, binding, trust, localChain = n
     for (const node of local) union.set(await authorityDigest(node.payload), node);
   }
   await guard();
-  const files = inventory(await reader.list(pinned, { signal }), pinned.vaultId);
+  const listed = await reader.list(pinned, { signal });
+  const files = inventory(listed, pinned.vaultId);
+  // Identifiers only. They are untrusted hints that unread content exists.
+  const contentRevisions = Object.freeze(contentInventory(listed, pinned.vaultId));
   const packets = new Map(); const remote = new Map(); let size = 0;
   for (const file of files) {
     await guard();
@@ -71,7 +79,7 @@ export async function discoverAuthority({ reader, binding, trust, localChain = n
   if (JSON.stringify(files) !== JSON.stringify(after)) throw new Error('Administrative history changed. Review again.');
   await guard();
   if (required.some(hash => !remote.has(hash))) throw new Error('Known published authority is missing remotely. Preserve local state and review the account.');
-  if (!remote.size) return Object.freeze({ relation: 'absent', binding: pinned, localHead: localHead?.hash ?? null, remoteHeads: Object.freeze([]), packet: null, chain: null });
+  if (!remote.size) return Object.freeze({ relation: 'absent', binding: pinned, localHead: localHead?.hash ?? null, remoteHeads: Object.freeze([]), packet: null, chain: null, contentRevisions });
   const graph = await verifyAuthorityGraph([...union.values()], root);
   const remoteHeads = Object.freeze([...(await verifyAuthorityGraph([...remote.values()], root)).heads]);
   let relation = 'received';
@@ -80,7 +88,7 @@ export async function discoverAuthority({ reader, binding, trust, localChain = n
   const selected = ['received', 'remote-ahead'].includes(relation) ? packets.get(graph.heads[0]) : null;
   if (['received', 'remote-ahead'].includes(relation) && !selected) throw new Error('Administrative head packet is missing.');
   return Object.freeze({
-    relation, binding: pinned, localHead: localHead?.hash ?? null, remoteHeads, heads: graph.heads,
+    relation, binding: pinned, localHead: localHead?.hash ?? null, remoteHeads, heads: graph.heads, contentRevisions,
     chain: canonicalAdministrationGraph([...union.values()]),
     packet: selected ? Object.freeze({ body: selected.body, head: graph.heads[0] }) : null
   });

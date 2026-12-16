@@ -4,48 +4,17 @@ import { installChrome, resetStorage } from './helpers/chrome.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js'); const crypt = await import('../src/vault/crypto.js'); const session = await import('../src/vault/session.js');
 const admin = await import('../src/sync/administration.js'); const storage = await import('../src/utils/storage.js');
-const { DB_STORE_NAME } = await import('../src/constants.js');
 const { readAdministration } = await import('../src/sync/administrationStore.js');
 const { publicationStore } = await import('../src/sync/publicationStore.js');
-const { createAdministrationRuntime } = await import('../src/sync/administrationRuntime.js');
 const { createAuthorityAdoption } = await import('../src/sync/authorityAdoption.js');
 const { discoverAuthority } = await import('../src/sync/authorityDiscovery.js');
 const { readSignedHistory } = await import('../src/sync/signedHistoryStore.js');
 const signatures = await import('../src/sync/signedProtocol.js');
+const { provider, options, deliver, dump, restore: restoreDevice } = await import('./helpers/driveDevices.js');
 const PASS = 'Fictional adoption master 123!';
+const restore = device => restoreDevice(device, PASS);
 beforeEach(async () => { await vault.lockVault(); resetStorage(); });
 
-function provider() {
-  const files = []; const server = { files, posts: 0, onList: null, async fetchImpl(url, options) {
-    if (options.method === 'POST') {
-      server.posts++; const boundary = options.headers['Content-Type'].split('boundary=')[1]; const parts = options.body.split(`--${boundary}`);
-      const metadata = JSON.parse(parts[1].split('\r\n\r\n')[1].trim()); const body = parts[2].split('\r\n\r\n')[1].slice(0, -2);
-      const file = { id: `file-${files.length + 1}`, body, appProperties: metadata.appProperties }; files.push(file); return Response.json({ id: file.id });
-    }
-    if (url.includes('alt=media')) return new Response(files.find(file => file.id === new URL(url).pathname.split('/').pop()).body);
-    const listing = files.map(({ body, ...file }) => file); await server.onList?.();
-    return Response.json({ files: listing });
-  } };
-  return server;
-}
-const options = server => ({ assertAccount: async () => {}, getToken: async () => 'fictional-token', fetchImpl: server.fetchImpl });
-const deliver = server => createAdministrationRuntime({ ...options(server), writesReviewed: () => true }).run();
-async function dump() {
-  const db = await storage.getDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE_NAME, 'readonly'); const keys = tx.objectStore(DB_STORE_NAME).getAllKeys(); const values = tx.objectStore(DB_STORE_NAME).getAll();
-    tx.oncomplete = () => { db.close(); resolve(keys.result.map((key, index) => [key, values.result[index]])); }; tx.onabort = tx.onerror = reject;
-  });
-}
-async function restore(device) {
-  const db = await storage.getDB();
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE_NAME, 'readwrite'); const store = tx.objectStore(DB_STORE_NAME); store.clear(); for (const [key, value] of device) store.put(value, key);
-    tx.oncomplete = resolve; tx.onabort = tx.onerror = reject;
-  }); db.close();
-  const record = await storage.readLocalVaultRecordRaw(); const opened = await crypt.decryptRecord(record, PASS);
-  await session.activate(record, opened.entries, opened.bytes, session.generation(), { authenticated: true }); opened.bytes.fill(0);
-}
 async function setup() {
   const created = await crypt.createRecord([], PASS, { version: 3 });
   await storage.writeLocalVaultRecordRaw(created.record, null); await session.activate(created.record, [], created.bytes, session.generation(), { authenticated: true }); created.bytes.fill(0);
@@ -136,7 +105,7 @@ test('a profile without authority needs an independent root, and absence needs a
   await assert.rejects(discoverAuthority({ ...input, reader: { ...reader, list: async () => undefined } }), /Incomplete/);
   await assert.rejects(discoverAuthority({ ...input, assertCurrent: async () => { throw new Error('Account changed'); } }), /Account changed/);
 });
-test('a validly signed key rotation is refused without changing local data', async () => {
+test('a signed rotation without this device\'s previous key is refused without changing local data', async () => {
   const f = await setup(); const graph = await import('../src/sync/authorizationGraph.js'); const keys = await import('../src/sync/signingKeyProtection.js');
   const { protectionDigest } = await import('../src/sync/revisionProtocol2.js'); const { vaultProtectionFromRecord } = await import('../src/sync/vaultProtection.js');
   const { createAdministrationPublication2 } = await import('../src/sync/administrationProtocol2.js');
@@ -148,5 +117,5 @@ test('a validly signed key rotation is refused without changing local data', asy
   const digest = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(packet.body))).toString('hex');
   f.server.files.push({ id: 'rotated', body: packet.body, appProperties: { vaultId: f.vaultId, revisionId: packet.revisionId, digest, kind: 'authorization' } });
   const before = await dump(); const review = await f.service.review(); assert.equal(review.relation, 'remote-ahead');
-  await assert.rejects(f.service.adopt(PASS, review), /rotated the vault keys/); assert.deepEqual(await dump(), before);
+  await assert.rejects(f.service.adopt(PASS, review), /does not include this device/); assert.deepEqual(await dump(), before);
 });

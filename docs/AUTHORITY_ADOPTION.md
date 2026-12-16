@@ -37,13 +37,15 @@ when this device is still authorized, a same-content signed child under the new
 authority, so normal editing can continue.
 
 The previous record goes to the local checkpoints. Signed history and all queued
-operations are retained; old-authority content still needs explicit rebase.
+operations are retained; authenticated older content can still be delivered.
 If this device was revoked, only its writer is removed and content publication
 is suspended. Local contents stay readable.
 
+Received key rotation and recovery use the separate path in
+[GLOBAL_ROTATION.md](GLOBAL_ROTATION.md).
+
 ## Not covered
 
-- Key rotation or recovery by another device is refused with no local changes.
 - Forks are reported, not resolved.
 - A new profile can discover authority but cannot yet adopt a vault from it.
 - One invalid administrative file blocks discovery until it is reviewed; there is

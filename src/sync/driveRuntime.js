@@ -9,6 +9,8 @@ import { loadSettings } from '../settings.js';
 import { readAdministration } from './administrationStore.js';
 import { createAdministrationRuntime } from './administrationRuntime.js';
 import { requireAuthorityState } from './authorizationGraph.js';
+import { verifyContentHistory } from './contentHistory2.js';
+import { readSignedHistory } from './signedHistoryStore.js';
 import { verifySignedRevision2 } from './revisionProtocol2.js';
 
 // This is a source-level release gate, not a preference that a website or a
@@ -22,12 +24,24 @@ export function createDriveRuntime({ store = publicationStore, getToken = getBou
     if ((await loadSettings()).useSync || (await getStorage('local', 'localRestorePending')).localRestorePending) return { suspended: true };
     const delivered = await administrative.run();
     if (!delivered.idle) return { ...delivered, administrative: true };
-    const operation = await store.next();
+    let operation = await store.next();
     if (!operation) return { idle: true };
     const administrationPending = async () => (await readAdministration(operation.publication.vaultId)).administration?.operations.some(value => value.phase !== 'published');
     if (await administrationPending()) return { administrationPending: true };
     const currentAuthority = await loadAuthorization(operation.publication.vaultId);
-    if (operation.authorization !== undefined && currentAuthority?.hash !== operation.authorization) return { rebaseRequired: true, revisionId: operation.publication.revisionId };
+    let historical = null;
+    if (operation.authorization !== undefined && currentAuthority?.hash !== operation.authorization && currentAuthority?.payload.version === 2) {
+      // Content from an earlier authority is delivered only as exact, unchanged
+      // ancestry that current content or administration already authenticates.
+      try {
+        const { packets } = await readSignedHistory(operation.publication.vaultId);
+        const found = (await verifyContentHistory(packets, requireAuthorityState(currentAuthority, { live: true }).graph)).verified.get(operation.publication.revisionId);
+        const stored = packets.find(packet => packet.publication.revisionId === operation.publication.revisionId);
+        if (found && stored.publication.body === operation.publication.body) historical = currentAuthority.hash;
+      } catch { historical = null; }
+      if (historical) operation = { ...operation, deliveryAuthorization: historical };
+    }
+    if (!historical && operation.authorization !== undefined && currentAuthority?.hash !== operation.authorization) return { rebaseRequired: true, revisionId: operation.publication.revisionId };
     const assertCurrent = async binding => {
       if (!writesReviewed() || (await loadSettings()).useSync || (await getStorage('local', 'localRestorePending')).localRestorePending) throw new DriveError('binding-changed');
       if (await administrationPending()) throw new DriveError('administration-pending');
@@ -36,6 +50,7 @@ export function createDriveRuntime({ store = publicationStore, getToken = getBou
     const transport = createDriveTransport({ getToken, assertBinding: assertCurrent, assertWritable: assertCurrent, fetchImpl,
       validatePublication: async (body, identity) => {
         const state = await loadAuthorization(identity.vaultId);
+        if (historical && state?.hash === historical && body === operation.publication.body && identity.revisionId === operation.publication.revisionId) return;
         if (!state || operation.authorization !== state.hash) throw new DriveError('authorization-changed');
         if (state.payload.version === 2) return verifySignedRevision2(body, identity, { graph: requireAuthorityState(state, { live: true }).graph });
         return verifySignedPublication(body, identity, state);

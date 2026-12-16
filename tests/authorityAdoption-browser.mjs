@@ -30,11 +30,11 @@ async function device() {
   return page;
 }
 const deliver = page => page.evaluate(async () => (await import('../src/sync/administrationRuntime.js')).createAdministrationRuntime({ ...globalThis.fictionalDrive, writesReviewed: () => true }).run());
-const enroll = (page, deviceId) => page.evaluate(async ({ PASS, deviceId }) => {
+const enroll = (page, deviceId, passphrase = PASS) => page.evaluate(async ({ PASS, deviceId }) => {
   const admin = await import('../src/sync/administration.js'); const { generateSigningKey } = await import('../src/sync/signedProtocol.js');
   const { head } = await admin.administrationStatus();
   return admin.enrollDevice(PASS, { operationId: `enroll-${deviceId}`, deviceId, publicKey: (await generateSigningKey()).publicKey, expectedHead: head });
-}, { PASS, deviceId });
+}, { PASS: passphrase, deviceId });
 try {
   const ahead = await device();
   const copy = await ahead.evaluate(async PASS => {
@@ -70,13 +70,27 @@ try {
     return { relation: (await createAuthorityAdoption(globalThis.fictionalDrive).review()).relation, head: (await administrationStatus()).head, entries: (await vault.listCredentials()).map(entry => entry.id).sort() };
   });
   assert.deepEqual(reopened, { relation: 'current', head: second.head, entries: ['later', 'preserved'] });
-  await enroll(ahead, 'third'); assert.equal((await deliver(ahead)).published, true); const rival = await enroll(behind, 'rival');
+  const NEXT = 'Fictional rotated browser master 456!';
+  const rotated = await ahead.evaluate(async ({ PASS, NEXT }) => {
+    const { createAuthorityAdoption } = await import('../src/sync/authorityAdoption.js'); const { createGlobalRotation } = await import('../src/sync/globalRotation.js'); const { administrationStatus } = await import('../src/sync/administration.js');
+    const adoption = createAuthorityAdoption(globalThis.fictionalDrive);
+    return createGlobalRotation({ adoption }).rotate(PASS, NEXT, { operationId: 'rotation', expectedHead: (await administrationStatus()).head, review: await adoption.review() });
+  }, { PASS, NEXT });
+  assert.equal((await deliver(ahead)).published, true);
+  const followed = await behind.evaluate(async ({ PASS, NEXT }) => {
+    const { createAuthorityAdoption } = await import('../src/sync/authorityAdoption.js'); const vault = await import('../src/cryptoVault.js'); await vault.lockVault();
+    const service = createAuthorityAdoption(globalThis.fictionalDrive); const result = await service.adopt(NEXT, await service.review()); await vault.lockVault();
+    let oldRejected = false; try { await vault.unlockVault(PASS); } catch { oldRejected = true; }
+    await vault.unlockVault(NEXT); return { head: result.head, oldRejected, entries: (await vault.listCredentials()).map(entry => entry.id).sort() };
+  }, { PASS, NEXT });
+  assert.deepEqual(followed, { head: rotated.head, oldRejected: true, entries: ['later', 'preserved'] });
+  await enroll(ahead, 'third', NEXT); assert.equal((await deliver(ahead)).published, true); const rival = await enroll(behind, 'rival', NEXT);
   const fork = await behind.evaluate(async PASS => {
     const { createAuthorityAdoption } = await import('../src/sync/authorityAdoption.js'); const { administrationStatus } = await import('../src/sync/administration.js');
     const service = createAuthorityAdoption(globalThis.fictionalDrive); const review = await service.review(); let refused = '';
-    try { await service.adopt(PASS, review); } catch (error) { refused = error.message; }
+    try { await service.adopt('Fictional rotated browser master 456!', review); } catch (error) { refused = error.message; }
     return { relation: review.relation, refused, head: (await administrationStatus()).head };
   }, PASS);
   assert.equal(fork.relation, 'fork'); assert.match(fork.refused, /fork/i); assert.equal(fork.head, rival.head);
-  console.log('Authority adoption Chromium passed: two isolated profiles, real WebCrypto/IndexedDB, emulated provider, received authority adoption, continued editing after reload and preserved fork. No real Google acceptance.');
+  console.log('Authority adoption Chromium passed: two isolated profiles, real WebCrypto/IndexedDB, emulated provider, received authority adoption, continued editing after reload, received key rotation with only the new password and preserved fork. No real Google acceptance.');
 } finally { for (const { context, profile } of opened) { await context?.close(); await rm(profile, { recursive: true, force: true }); } }

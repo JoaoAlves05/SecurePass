@@ -152,6 +152,19 @@ export async function protectCheckpoint(previous, entries, active, bytes, histor
   return record;
 }
 
+// Moves complete authenticated contents to another epoch. The protection comes
+// from a verified administrative state whose root has already been opened.
+export async function encryptPayloadForEpoch(protection, payload, bytes, parents) {
+  const record = {
+    kind: 'securepass-vault', version: 3, vaultId: protection.vaultId, revision: crypto.randomUUID(), parents: [...new Set(parents)].sort(), keyEpoch: protection.keyEpoch,
+    updatedAt: new Date().toISOString(), kdf: structuredClone(protection.kdf), wrappedKey: structuredClone(protection.wrappedKey)
+  };
+  freshKeySalt(record);
+  record.data = await seal(validatePayload(payload), await payloadKey(bytes, record), dataContext(record));
+  validateRecord(record);
+  return record;
+}
+
 export async function prfKey(prf) {
   const raw = decodeBytes(prf, 32);
   const material = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);

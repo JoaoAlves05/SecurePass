@@ -6,7 +6,7 @@ function current(state, operation, authorizationHead) {
   if (!state.enabled || !sameBinding(state.binding, operation.binding)) throw new Error('Drive binding changed or disabled.');
   const found = state.operations.find(value => value.id === operation.id && sameBinding(value.binding, operation.binding));
   if (!found || found.publication.revisionId !== operation.publication.revisionId || found.publication.body !== operation.publication.body) throw new Error('Publication operation changed.');
-  if (found.authorization !== undefined && found.authorization !== authorizationHead) throw new Error('Drive authorization changed or revoked.');
+  if (found.authorization !== undefined && found.authorization !== authorizationHead && operation.deliveryAuthorization !== authorizationHead) throw new Error('Drive authorization changed or revoked.');
   return found;
 }
 async function access(mutate, write = false) {

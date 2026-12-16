@@ -7,6 +7,7 @@ import { loadRecord, commitRecord, assertCurrent, getSyncStatus as readSyncStatu
 import * as session from './vault/session.js';
 import { loadSettings } from './settings.js';
 import { commitLocalRecovery } from './vault/recovery.js';
+import { readAdministration } from './sync/administrationStore.js';
 import { issueMasterAuthorization, consumeMasterAuthorization } from './vault/masterAuthorization.js';
 
 
@@ -190,6 +191,8 @@ export function changeMasterPasswordAuthorized(authorization, newPassphrase, own
 }
 
 async function rotateMasterPassword(state, newPassphrase, epoch) {
+  // A local-only change would detach this vault from its signed key authority.
+  if (state.record.version === 3 && (await readAdministration(state.record.vaultId)).authority) throw new Error('This vault is managed across devices. Change its password from device management. No password was changed.');
   const history = await readRecoveryRecords();
   const contents = [];
   for (const checkpoint of history) {

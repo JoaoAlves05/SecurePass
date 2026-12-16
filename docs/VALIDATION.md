@@ -652,3 +652,14 @@ storage, so this is not new-device onboarding. Administration v1/v2, both
 delivery suites, recovery activation, protocol-v2, general/virtual-PRF and
 Settings browser suites, plus packaging, also passed. No real Google, hardware or
 independent review acceptance. [Contract and limits](AUTHORITY_ADOPTION.md).
+
+
+## Global rotation and recovery — 2026-12-16
+
+`npm test` **382/382 passed**; `npm run check` **203 modules passed**. Nine new
+regressions cover local reprotection and reopening, replay, checkpoints, a second
+device with unsent edits, removed devices, review requirements, wrong/weak
+passwords, damaged checkpoints, lock rollback, kit recovery/consumption, kit reuse
+after rotation and paused edits. The two-profile Chromium scenario also adopts a
+real rotation with only the new password. The provider is emulated.
+[Contract and limits](GLOBAL_ROTATION.md).

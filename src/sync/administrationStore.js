@@ -20,14 +20,16 @@ export async function readAdministration(vaultId) {
 }
 // All cryptographic work finishes before entering IndexedDB. The synchronous
 // guard executes inside the write transaction immediately before its puts.
-export async function commitAdministration({ record, previous, authority, administration, writer, validateCommit, nextRecord, signedPacket, state: verifiedState }) {
+export async function commitAdministration({ record, previous, authority, administration, writer, validateCommit, nextRecord, signedPacket, state: verifiedState, epochChange }) {
   validateId(record?.vaultId);
   let devices;
   if (authority.format === 2) {
     const verified = requireAuthorityState(verifiedState, { live: true });
-    if (verified.hash !== authority.head || verified.payload.vaultId !== record.vaultId || verified.payload.keyEpoch !== record.keyEpoch) throw new Error('Administrative-v2 transaction authority mismatch.');
+    if (verified.hash !== authority.head || verified.payload.vaultId !== record.vaultId || verified.payload.keyEpoch !== (epochChange ? nextRecord?.keyEpoch : record.keyEpoch)) throw new Error('Administrative-v2 transaction authority mismatch.');
     devices = verified.payload.devices;
-  } else devices = authority.chain.at(-1).payload.devices;
+    if (epochChange && (!signedPacket || nextRecord.vaultId !== record.vaultId || nextRecord.keyEpoch === record.keyEpoch || !Array.isArray(epochChange.recoveryRecords) || !Array.isArray(epochChange.expectedRecoveryRecords) || epochChange.recoveryRecords.some(value => value.keyEpoch !== nextRecord.keyEpoch))) throw new Error('An epoch change must replace live and retained contents together.');
+  } else if (epochChange) throw new Error('Epoch changes require protocol-v2 authority.');
+  else devices = authority.chain.at(-1).payload.devices;
   if (new TextEncoder().encode(JSON.stringify({ authority, administration })).length > 4 * 1024 * 1024) throw new Error('Administrative history capacity reached. Preserve the current chain and review compaction.');
   const db = await getDB();
   return new Promise((resolve, reject) => {
@@ -46,12 +48,17 @@ export async function commitAdministration({ record, previous, authority, admini
             validateCommit();
             if (signedPacket) {
               const target = nextRecord || record;
-              if (record.version !== 3 || target.vaultId !== record.vaultId || target.keyEpoch !== record.keyEpoch || signedPacket.authorization !== authority.head || signedPacket.publication.vaultId !== record.vaultId || signedPacket.publication.revisionId !== target.revision) throw new Error('Administrative signed content mismatch.');
+              if (record.version !== 3 || target.vaultId !== record.vaultId || !epochChange && target.keyEpoch !== record.keyEpoch || signedPacket.authorization !== authority.head || signedPacket.publication.vaultId !== record.vaultId || signedPacket.publication.revisionId !== target.revision) throw new Error('Administrative signed content mismatch.');
               store.put(appendSignedHistory(history, signedPacket), signedHistoryKey(record.vaultId));
             }
             if (nextRecord) {
               if (!signedPacket || nextRecord.revision === record.revision) throw new Error('Administrative content needs a new signed revision.');
-              store.put([record, ...(checkpoints || [])].slice(0, 3), 'recovery'); store.put(nextRecord, VAULT_KEY);
+              if (epochChange) {
+                // Never leave a checkpoint that only the replaced master can open.
+                if (JSON.stringify(checkpoints || []) !== JSON.stringify(epochChange.expectedRecoveryRecords)) throw new Error('Recovery history changed. Review the checkpoints again.');
+                store.put(epochChange.recoveryRecords, 'recovery');
+              } else store.put([record, ...(checkpoints || [])].slice(0, 3), 'recovery');
+              store.put(nextRecord, VAULT_KEY);
             }
             store.put(authority, authorityKey(record.vaultId)); store.put(administration, adminKey(record.vaultId));
             if (state?.binding?.vaultId === record.vaultId) {
