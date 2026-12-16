@@ -131,3 +131,14 @@ test('a device away until its common version was removed still merges, with ever
   await review.commit(token, OWNER, { shared: 'remote' }); assert.deepEqual(await names(), ['offline-b', 'shared']); assert.equal((await all()).shared, 'version 109');
   await deliverAll(f.server); await restore(mine, PASS); await mergeAll(f.server); assert.deepEqual(await names(), ['offline-b', 'shared']);
 });
+test('leaving a linked vault keeps every login, keeps the old vault recoverable and allows a new account', async () => {
+  const f = await first(); await vault.storeCredential(entry('second-login')); await deliverAll(f.server); const old = await storage.readLocalVaultRecordRaw(); const remote = f.server.files.length;
+  const { createDriveDetach } = await import('../src/sync/driveDetach.js'); const leave = createDriveDetach();
+  const before = await dump(); await assert.rejects(leave.detach('Fictional wrong master 1!'), /incorrect/); assert.deepEqual(await dump(), before);
+  const result = await leave.detach(PASS); assert.equal(result.count, 2); assert.notEqual(result.vaultId, old.vaultId); assert.equal(f.server.files.length, remote, 'the old account is untouched');
+  assert.deepEqual(await names(), ['second-login', 'shared']); assert.equal((await readAdministration(old.vaultId)).authority, null); assert.equal((await publicationStore.summary()).enabled, false);
+  const archived = await storage.readRecoveryRecords(); assert.ok(archived.length >= 1); assert.equal((await crypt.decryptRecord(archived[0], PASS)).entries.length, 2); assert.equal((await checkpointStatus()).length, archived.length);
+  await vault.lockVault(); await vault.unlockVault(PASS); assert.deepEqual(await names(), ['second-login', 'shared']);
+  const other = provider(); const again = setupFor(other, { accountId: 'another-account', generation: 'other' }); areas.local.googleDriveConnection = { state: 'connected', accountId: 'another-account', generation: 'other' };
+  await again.createRemote(PASS, { operationId: 'new-setup', deviceId: 'first' }); await deliverAll(other); assert.ok(other.files.length > 0);
+});

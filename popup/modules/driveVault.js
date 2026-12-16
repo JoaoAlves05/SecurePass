@@ -8,7 +8,7 @@ const $ = id => document.getElementById(id);
 const clientId = crypto.randomUUID();
 const ask = (type, payload = {}) => checked(type, { clientId, ...payload });
 let drive; let sequence = 0;
-const ACTIONS = ['driveResume', 'driveCreate', 'driveJoin', 'driveCheck', 'driveKit', 'driveKitDisable', 'drivePassword', 'driveForgot', 'drivePause'];
+const ACTIONS = ['driveResume', 'driveCreate', 'driveJoin', 'driveCheck', 'driveKit', 'driveKitDisable', 'drivePassword', 'driveForgot', 'driveLeave', 'drivePause'];
 const password = (name, label, hint) => ({ name, label, type: 'password', hint });
 const NEW_PASSWORD = [{ ...password('next', 'New master password', 'At least 16 characters. A long, unique passphrase is a good choice.'), minLength: 16 }, password('confirmation', 'Confirm new master password')];
 const matching = values => { if (values.next !== values.confirmation) throw new Error('The new passwords do not match. Nothing was changed.'); };
@@ -52,7 +52,7 @@ function render() {
   const show = {
     driveCreate: !drive.linked && drive.hasVault && drive.connected, driveJoin: !drive.linked && drive.connected,
     driveResume: open && (drive.paused || drive.crowded || drive.blocked), driveCheck: open && !drive.paused,
-    driveKit: open && !drive.recoveryActive, driveKitDisable: open && drive.recoveryActive, drivePassword: open && !drive.paused, drivePause: active && !drive.paused,
+    driveKit: open && !drive.recoveryActive, driveKitDisable: open && drive.recoveryActive, drivePassword: open && !drive.paused, driveLeave: open, drivePause: active && !drive.paused,
     driveForgot: active && !drive.unlocked && drive.recoveryActive && drive.connected
   };
   for (const id of ACTIONS) $(id).hidden = !show[id];
@@ -196,8 +196,15 @@ async function replacePassword(withKit) {
   });
   if (result) showToast(`Master password changed.${!result.recoveryActive ? ' Create a recovery kit for the new password.' : ''}`, 'success');
 }
+async function leave() {
+  const result = await requestOperation({ title: 'Move to another Google account', danger: true, confirmLabel: 'Leave this vault', busyLabel: 'Moving…', cancelOnLock: true,
+    description: 'Your logins are copied into a new vault on this device that is not linked to Google Drive.',
+    notice: { title: 'Do this on every device', text: 'The vault in the old Google account is not changed or deleted, and stays here as a recoverable copy. Afterwards connect the other Google account, set up the vault on one device, and connect the others to it. Biometric unlock must be set up again.' },
+    fields: [password('passphrase', 'Master password')], submit: values => request('DRIVE_VAULT_LEAVE', { passphrase: values.passphrase }) });
+  if (result) { showToast(`Vault moved out with ${plural(result.count, 'login', 'logins')}.`, 'success'); notice('Disconnect Google, connect the other account, then choose “Set up this vault”.'); }
+}
 const handlers = {
-  driveCreate: create, driveJoin: join, driveCheck: check, driveKit: createKit, driveKitDisable: disableKit, drivePassword: () => replacePassword(false), driveForgot: () => replacePassword(true),
+  driveCreate: create, driveJoin: join, driveCheck: check, driveKit: createKit, driveKitDisable: disableKit, drivePassword: () => replacePassword(false), driveForgot: () => replacePassword(true), driveLeave: leave,
   driveResume: async () => { await request('DRIVE_VAULT_RESUME'); showToast('Syncing resumed.', 'success'); },
   drivePause: async () => { await request('DRIVE_VAULT_PAUSE'); showToast('Syncing paused. Your vault stays on this device.', 'info'); }
 };

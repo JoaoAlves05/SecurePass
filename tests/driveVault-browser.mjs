@@ -39,7 +39,7 @@ async function device(name) {
     async flush() { await worker.evaluate(() => chrome.alarms.create('driveOutboxRetry', { when: Date.now() })); await this.sent(); },
     async add(username) { const result = await send('STORE_CREDENTIAL', { entry: { site: 'https://example.com', username, password: `Fictional ${username}` } }); assert.equal(result.ok, true, result.error); },
     async names() { return (await send('LIST_CREDENTIALS')).entries.map(entry => entry.username).sort(); },
-    async merge() { await page.locator('#driveCopySelection').waitFor({ state: 'visible' }); await page.locator('#compareDriveCopy').click(); await page.locator('#driveReviewForm').waitFor({ state: 'visible' }); await page.locator('#commitDriveReview:enabled').click(); await page.locator('#driveReviewPanel').waitFor({ state: 'hidden' }); },
+    async merge() { await this.sent(); await page.locator('#driveCopySelection').waitFor({ state: 'visible' }); await page.locator('#compareDriveCopy').click(); await page.locator('#driveReviewForm').waitFor({ state: 'visible' }); await page.locator('#commitDriveReview:enabled').click(); await page.locator('#driveReviewPanel').waitFor({ state: 'hidden' }); },
     async capture(label) {
       await mkdir(captures, { recursive: true });
       for (const [size, width, height] of [['tab', 1200, 900], ['narrow', 320, 640]]) for (const colorScheme of ['light', 'dark']) {
@@ -101,10 +101,12 @@ try {
   await b.start('driveCheck'); await b.fill({ passphrase: LAST }); await b.submit(); await b.dialog.locator('#operationError').waitFor({ state: 'visible' }); assert.match(await b.dialog.locator('#operationError').innerText(), /was removed/); await b.dialog.locator('#operationCancel').click(); assert.deepEqual(await b.names(), ['from-first', 'from-second', 'offline', 'shared']);
   await a.page.locator('#drivePause:visible').click(); await a.page.locator('#driveResume:visible').waitFor(); await a.add('paused'); const before = files.length; await a.page.locator('#driveResume:visible').click(); await a.page.locator('#drivePause:visible').waitFor(); await a.sent(); assert.ok(files.length > before);
   const check = await a.send('DRIVE_DEVICES_CHECK', { clientId: crypto.randomUUID() }); assert.match((await a.send('DRIVE_DEVICES_ADOPT', { clientId: crypto.randomUUID(), token: check.token, passphrase: LAST })).error, /expired/);
+  const kept = files.length; await a.page.locator('#driveLeave:visible').click(); await a.dialog.waitFor({ state: 'visible' }); await a.fill({ passphrase: LAST }); await a.submit(); await a.done();
+  assert.equal(files.length, kept); assert.match(await a.page.locator('#driveVaultStatus').innerText(), /only on this device/); await a.page.locator('#driveCreate:visible').waitFor(); assert.deepEqual(await a.names(), ['from-first', 'from-second', 'offline', 'paused', 'shared']);
   const remote = JSON.stringify(files); for (const secret of [PASS, NEXT, LAST, kit, kit.split(':')[3], 'Fictional shared', 'from-first', 'example.com', 'fictional-private-token']) assert.equal(remote.includes(secret), false, secret);
   assert.equal(JSON.stringify(await a.page.evaluate(() => chrome.storage.local.get(null))).includes('fictional-private-token'), false);
   assert.deepEqual(errors, []);
-  console.log('Drive vault UI passed: closed shipped gate, setup, recovery kit, second profile, adoption, merge, offline error, password change, locked recovery, device removal, pause/resume, document ownership, 320/1200px light/dark, ciphertext-only provider. Emulated Google only.');
+  console.log('Drive vault UI passed: closed shipped gate, setup, recovery kit, second profile, adoption, merge, offline error, password change, locked recovery, device removal, pause/resume, leaving for another account, document ownership, 320/1200px light/dark, ciphertext-only provider. Emulated Google only.');
 } catch (error) {
   for (const context of opened) for (const page of context.pages()) console.error(await page.evaluate(() => ({ status: document.querySelector('#driveVaultStatus')?.textContent, notice: document.querySelector('#driveVaultNotice')?.textContent, error: document.querySelector('#operationError')?.textContent, toast: document.querySelector('#toast')?.textContent, review: document.querySelector('#driveReviewMessage')?.textContent })).catch(() => null));
   console.error(errors); throw error;

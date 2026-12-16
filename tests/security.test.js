@@ -48,3 +48,12 @@ test('Google account routes are exclusive to management, including selector fram
     assert.equal(authorizeMessage({ type }, { id: chrome.runtime.id, url: chrome.runtime.getURL('popup/popup.html') }), 'management');
   }
 });
+test('every Drive route, including vault, device, password and kit management, is exclusive to the management page', async () => {
+  const { driveHandlers } = await import('../src/messageHandlers/driveHandlers.js'); const types = [...driveHandlers.keys()].filter(type => type.startsWith('DRIVE_'));
+  assert.ok(types.length >= 24 && types.includes('DRIVE_VAULT_LEAVE') && types.includes('DRIVE_KIT_ACTIVATE'));
+  for (const type of types) {
+    assert.throws(() => authorizeMessage({ type }, content), /Forbidden/, type);
+    for (const path of ['auth/auth.html', 'selector/selector.html']) assert.throws(() => authorizeMessage({ type }, { id: chrome.runtime.id, url: chrome.runtime.getURL(path) }), /Forbidden/, type);
+    assert.equal(authorizeMessage({ type }, { id: chrome.runtime.id, url: chrome.runtime.getURL('popup/popup.html?manage=1') }), 'management', type);
+  }
+});

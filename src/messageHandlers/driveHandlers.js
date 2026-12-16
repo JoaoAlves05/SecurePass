@@ -31,6 +31,7 @@ export const driveHandlers = new Map([
   ['DRIVE_VAULT_CONNECT', async (m, s) => result(await driveManagement.connect(masterAuthorizationOwner(m, s), validateMaster(m.passphrase), m.token, choices(m)))],
   ['DRIVE_VAULT_RECOVER', async (m, s) => result(await driveManagement.recover(masterAuthorizationOwner(m, s), kit(m.code), validateMaster(m.newPassphrase, true), m.token, choices(m)))],
   ['DRIVE_VAULT_RESUME', async () => driveManagement.resume()],
+  ['DRIVE_VAULT_LEAVE', async m => { driveReview.clear(); return result(await driveManagement.leave(validateMaster(m.passphrase))); }],
   ['DRIVE_VAULT_PAUSE', async () => { driveReview.clear(); await driveManagement.pause(); return {}; }],
   ['DRIVE_DEVICES_CHECK', async (m, s) => driveManagement.check(masterAuthorizationOwner(m, s))],
   ['DRIVE_DEVICES_ADOPT', async (m, s) => result(await driveManagement.adopt(masterAuthorizationOwner(m, s), validateMaster(m.passphrase), m.token))],

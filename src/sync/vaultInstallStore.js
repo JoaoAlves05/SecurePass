@@ -32,3 +32,24 @@ export async function installReceivedVault({ expectedLocal, expectedRecovery, re
     tx.onerror = tx.onabort = () => { db.close(); reject(failure || tx.error || new Error('The received vault was not saved.')); };
   });
 }
+
+// Leaves a linked vault: a new, unlinked vault with the same logins replaces it, and the
+// old one stays only as a recoverable copy. Authority and queue of the old vault go away
+// together with it, or nothing changes.
+export async function installDetachedVault({ expectedLocal, expectedRecovery, recoveryRecords, record, validateCommit }) {
+  const old = expectedLocal.vaultId; const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE_NAME, 'readwrite'); const store = tx.objectStore(DB_STORE_NAME); let failure;
+    const live = store.get(VAULT_KEY); const recovery = store.get('recovery');
+    recovery.onsuccess = () => {
+      try {
+        validateCommit();
+        if (recordRevision(live.result) !== recordRevision(expectedLocal) || JSON.stringify(recovery.result || []) !== JSON.stringify(expectedRecovery)) throw new Error('This device\'s vault changed. Try again.');
+        store.put(record, VAULT_KEY); store.put(recoveryRecords.slice(0, CHECKPOINT_LIMIT), 'recovery'); store.delete('syncOutbox');
+        for (const key of [`driveAuthorization:${old}`, `driveAdministration:${old}`, signedHistoryKey(old), PUBLICATION_STATE_KEY]) store.delete(key);
+      } catch (error) { failure = error; tx.abort(); }
+    };
+    tx.oncomplete = () => { db.close(); resolve(); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(failure || tx.error || new Error('The vault was not detached.')); };
+  });
+}

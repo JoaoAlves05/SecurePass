@@ -5,6 +5,7 @@ import { readAdministration } from './administrationStore.js';
 import { publicationStore } from './publicationStore.js';
 import { googleConnectionStatus } from './googleConnection.js';
 import { driveSetup } from './driveSetup.js';
+import { driveDetach } from './driveDetach.js';
 import { authorityAdoption } from './authorityAdoption.js';
 import { globalRotation } from './globalRotation.js';
 import { forkResolution } from './forkResolution.js';
@@ -17,7 +18,7 @@ const code = fingerprint => fingerprint.slice(0, 32).match(/.{4}/g).join(' ');
 // Turns in-memory reviews into identifiers owned by one management document.
 // Everything that converts, links or signs a vault stays behind the same release
 // gate as Drive writes: a queue that can never be sent would strand the user.
-export function createDriveManagement({ setup = driveSetup, adoption = authorityAdoption, rotation = globalRotation, forks = forkResolution, kits = recoveryActivation, runtime = driveRuntime, available = reviewedForProduction, now = Date.now } = {}) {
+export function createDriveManagement({ detach = driveDetach, setup = driveSetup, adoption = authorityAdoption, rotation = globalRotation, forks = forkResolution, kits = recoveryActivation, runtime = driveRuntime, available = reviewedForProduction, now = Date.now } = {}) {
   const held = new Map(); let failures = 0; let blockedUntil = 0;
   const requireAvailable = () => { if (!available()) throw new Error('Google Drive synchronization is not available in this version yet. Nothing was changed.'); };
   function hold(owner, kind, token) {
@@ -69,6 +70,7 @@ export function createDriveManagement({ setup = driveSetup, adoption = authority
     recover: (owner, kit, newPassphrase, id, values) => paced(() => changed(async () => setup.recover(kit, newPassphrase, take(owner, 'setup', id), { ...values, operationId: operation(values.operationId), deviceId: await newDeviceId() }))),
     resume: () => changed(() => setup.resume()),
     pause: () => publicationStore.disable(),
+    leave: passphrase => changed(() => detach.detach(passphrase)),
     async check(owner) { requireAvailable(); return review(owner); },
     adopt: (owner, passphrase, id) => changed(() => adoption.adopt(passphrase, take(owner, 'adoption', id))),
     resolve: (owner, values) => changed(() => forks.resolve(values.passphrase, values.newPassphrase, take(owner, 'fork', values.token), { operationId: operation(values.operationId), otherPassphrase: values.otherPassphrase || undefined })),
