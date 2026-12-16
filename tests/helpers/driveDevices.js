@@ -27,7 +27,7 @@ export const options = server => ({ assertAccount: async () => {}, getToken: asy
 export const deliver = server => createAdministrationRuntime({ ...options(server), writesReviewed: () => true }).run();
 export async function deliverAll(server, extra = {}) {
   const runtime = createDriveRuntime({ ...options(server), ...extra, writesReviewed: () => true });
-  for (let index = 0; index < 64; index++) { const result = await runtime.run(); if (!result.published) return result; }
+  for (let index = 0; index < 200; index++) { const result = await runtime.run(); if (!result.published) return result; }
   throw new Error('Delivery did not settle.');
 }
 export async function dump() {

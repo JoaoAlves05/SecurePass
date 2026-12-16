@@ -142,3 +142,11 @@ test('leaving a linked vault keeps every login, keeps the old vault recoverable 
   const other = provider(); const again = setupFor(other, { accountId: 'another-account', generation: 'other' }); areas.local.googleDriveConnection = { state: 'connected', accountId: 'another-account', generation: 'other' };
   await again.createRemote(PASS, { operationId: 'new-setup', deviceId: 'first' }); await deliverAll(other); assert.ok(other.files.length > 0);
 });
+test('a crowded offline queue keeps saving locally, drains when delivery returns, and resume signs the rest once', async () => {
+  const f = await first(); for (let index = 0; index < 70; index++) await vault.storeCredential(entry(`offline-${index}`));
+  const crowded = await publicationStore.summary(); assert.equal(crowded.crowded, true); assert.equal((await vault.listCredentials()).length, 71);
+  await deliverAll(f.server); assert.equal((await publicationStore.summary()).pending, 0);
+  await vault.storeCredential(entry('after-crowd')); assert.equal((await setupFor(f.server).resume()).signed, true); await deliverAll(f.server);
+  const summary = await publicationStore.summary(); assert.equal(summary.crowded, false); assert.equal(summary.pending, 0);
+  await joined(f); assert.equal((await vault.listCredentials()).length, 72);
+});
