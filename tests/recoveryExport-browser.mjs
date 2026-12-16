@@ -3,9 +3,10 @@ import { chromium } from 'playwright';
 import { mkdtemp, rm, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { screenshotPath } from './helpers/screenshots.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-recovery-export-`);
-const captures = `${root}docs/screenshots/recovery-export`;
+const captures = screenshotPath('recovery-export');
 const PASS = 'Fictional export batch master 123!'; let context;
 try {
   context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, acceptDownloads: true, args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, '--no-sandbox'] });

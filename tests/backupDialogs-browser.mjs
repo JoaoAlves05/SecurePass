@@ -3,10 +3,11 @@ import { chromium } from 'playwright';
 import { mkdtemp, rm, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { screenshotPath } from './helpers/screenshots.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-backup-dialogs-`);
-const captures = new URL('../docs/screenshots/backup-dialogs/', import.meta.url);
+const captures = screenshotPath('backup-dialogs');
 const PASS = 'Disposable dialog master 123!';
 const BACKUP = 'Disposable backup password 123!';
 const errors = []; let context;
@@ -19,7 +20,7 @@ async function dialog(page, text) { await page.waitForFunction(text => document.
 async function cancel(page) { await page.locator('#operationCancel').click(); await idle(page); if (await page.locator('#checkpointReview').isVisible()) await page.locator('#checkpointReviewBack').click(); }
 async function capture(page, name) {
   await page.waitForFunction(() => !document.querySelector('#toast').classList.contains('visible'));
-  await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, captures)), animations: 'disabled' });
+  await page.screenshot({ path: `${captures}/${name}.png`, animations: 'disabled' });
 }
 async function fit(page) {
   const layout = await page.locator('#operationDialog').evaluate(element => {

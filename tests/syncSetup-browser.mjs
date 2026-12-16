@@ -4,8 +4,9 @@ import { chromium } from 'playwright';
 import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { screenshotPath } from './helpers/screenshots.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const output = fileURLToPath(new URL('../docs/screenshots/sync-setup/', import.meta.url));
+const output = screenshotPath('sync-setup');
 const PASS = 'Fictional guided sync master 123!';
 const contexts = []; const directories = []; const errors = [];
 async function profile() {

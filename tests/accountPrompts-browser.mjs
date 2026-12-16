@@ -4,8 +4,9 @@ import http from 'node:http';
 import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { screenshotPath } from './helpers/screenshots.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const output = fileURLToPath(new URL('../docs/screenshots/account-prompts/', import.meta.url));
+const output = screenshotPath('account-prompts');
 const profile = await mkdtemp(`${tmpdir()}/securepass-account-ui-`);
 const PASS = 'Fictional account UI master 123!'; const LOGIN = 'Fictional login secret 123!'; const errors = [];
 const server = http.createServer((req, res) => {

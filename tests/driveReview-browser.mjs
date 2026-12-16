@@ -7,9 +7,10 @@ import { mkdtemp, writeFile, readFile, appendFile, rm, mkdir } from 'node:fs/pro
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { screenshotPath } from './helpers/screenshots.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const temporary = await mkdtemp(join(tmpdir(), 'securepass-drive-review-')); let context; let output;
-const captures = join(root, 'docs/screenshots/drive-review'); const errors = [];
+const captures = screenshotPath('drive-review'); const errors = [];
 try {
   const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 }); const der = publicKey.export({ type: 'spki', format: 'der' });
   const extensionId = createHash('sha256').update(der).digest('hex').slice(0, 32).replace(/[0-9a-f]/g, v => String.fromCharCode(97 + parseInt(v, 16)));

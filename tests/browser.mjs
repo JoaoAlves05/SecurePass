@@ -4,6 +4,7 @@ import http from 'node:http';
 import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { screenshotPath } from './helpers/screenshots.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-e2e-`);
@@ -147,8 +148,8 @@ try {
   assert.equal(await popup.locator('.password-value').first().textContent(), original.password);
   await popup.locator('.vault-item').getByRole('button', { name: 'Hide password', exact: true }).first().click();
   await popup.setViewportSize({ width: 400, height: 600 });
-  await mkdir(new URL('../docs/screenshots/', import.meta.url), { recursive: true });
-  await popup.screenshot({ path: fileURLToPath(new URL('../docs/screenshots/phase1-vault.png', import.meta.url)) });
+  await mkdir(screenshotPath(), { recursive: true });
+  await popup.screenshot({ path: screenshotPath('phase1-vault.png') });
   await popup.locator('#openSettings').click();
   await popup.waitForFunction(() => getComputedStyle(document.querySelector('.settings-panel .settings-surface')).opacity === '1');
   await settingsSection(popup, 'securitySection');
@@ -200,11 +201,11 @@ try {
   assert.equal(await popup.locator('#biometricSetupBtn').getAttribute('aria-expanded'), 'false');
   await popup.waitForFunction(() => getComputedStyle(document.querySelector('#biometricInlineAuth')).maxHeight === '0px');
   await popup.mouse.move(390, 5);
-  await popup.screenshot({ path: fileURLToPath(new URL('../docs/screenshots/phase1-settings.png', import.meta.url)) });
+  await popup.screenshot({ path: screenshotPath('phase1-settings.png') });
   await settingsSection(popup, 'backupsSection');
   await popup.locator('#snapshotList').scrollIntoViewIfNeeded();
   await popup.mouse.move(390, 5);
-  await popup.screenshot({ path: fileURLToPath(new URL('../docs/screenshots/phase1-recovery.png', import.meta.url)) });
+  await popup.screenshot({ path: screenshotPath('phase1-recovery.png') });
   // A virtual authenticator exercises the actual browser PRF and assertion serialization path.
   const webauthn = await context.newCDPSession(popup);
   await webauthn.send('WebAuthn.enable', { enableUI: false });

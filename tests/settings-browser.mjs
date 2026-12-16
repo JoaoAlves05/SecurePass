@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import { mkdtemp, rm, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { screenshotPath } from './helpers/screenshots.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-settings-`);
 const PASS = 'Fictional settings master 123!';
@@ -27,7 +28,7 @@ async function section(page, id) {
 }
 async function screenshot(page, name) {
   await page.waitForFunction(() => !document.querySelector('#toast').classList.contains('visible'));
-  await page.screenshot({ path: fileURLToPath(new URL(`../docs/screenshots/${name}.png`, import.meta.url)), animations: 'disabled' });
+  await page.screenshot({ path: screenshotPath(`${name}.png`), animations: 'disabled' });
 }
 async function layouts(page) {
   for (const width of [320, 400, 740, 760, 1200, 1600]) {
@@ -243,7 +244,7 @@ try {
   await page.locator('#clearHibpCache:not([disabled])').waitFor(); await page.locator('#clearHibpCache').click();
   await page.waitForFunction(() => document.querySelector('#hibpCacheUsage').textContent === 'No cached checks');
   assert.equal((await send(page, 'HIBP_CACHE_STATUS')).entries, 0);
-  await mkdir(new URL('../docs/screenshots/', import.meta.url), { recursive: true });
+  await mkdir(screenshotPath(), { recursive: true });
   await section(page, 'securitySection');
   await page.evaluate(() => { document.body.dataset.theme = 'light'; document.querySelector('.settings-scroll-container').scrollTop = 0; });
   await screenshot(page, 'settings-management-light');

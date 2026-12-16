@@ -3,10 +3,11 @@ import { chromium } from 'playwright';
 import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { screenshotPath } from './helpers/screenshots.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-recovery-ui-`);
-const captures = new URL('../docs/screenshots/recovery-ui/', import.meta.url);
+const captures = screenshotPath('recovery-ui');
 const password = 'Disposable recovery design master 123!';
 let context;
 const errors = [];
@@ -45,7 +46,7 @@ async function authRow(page, inputId, buttonId, enabled) {
   } else assert.equal(layout.fieldWidth, layout.rowWidth, 'Password fills the row without biometrics');
 }
 async function capture(page, name) {
-  await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, captures)), animations: 'disabled' });
+  await page.screenshot({ path: `${captures}/${name}.png`, animations: 'disabled' });
 }
 try {
   await mkdir(captures, { recursive: true });

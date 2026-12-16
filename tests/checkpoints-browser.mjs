@@ -3,9 +3,10 @@ import { chromium } from 'playwright';
 import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { screenshotPath } from './helpers/screenshots.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-checkpoints-`);
-const captures = new URL('../docs/screenshots/checkpoint-review/', import.meta.url);
+const captures = screenshotPath('checkpoint-review');
 const PASS = 'Disposable checkpoint master 123!';
 const NEXT = 'Disposable new checkpoint master 456!';
 const OLD = 'Disposable historical checkpoint 789!';
@@ -19,7 +20,7 @@ async function idle(page) { await page.waitForFunction(() => !document.querySele
 async function title(page, text) { await page.waitForFunction(text => document.querySelector('#operationDialog').open && document.querySelector('#operationTitle').textContent === text, text); }
 async function capture(page, name) {
   await page.waitForFunction(() => !document.querySelector('#toast').classList.contains('visible'));
-  await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, captures)), animations: 'disabled' });
+  await page.screenshot({ path: `${captures}/${name}.png`, animations: 'disabled' });
 }
 async function fit(page) {
   const dimensions = await page.locator('#operationDialog').evaluate(dialog => {

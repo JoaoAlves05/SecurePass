@@ -7,6 +7,7 @@ import { mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
+import { screenshotPath } from './helpers/screenshots.js';
 const root=fileURLToPath(new URL('../',import.meta.url));const temporary=await mkdtemp(join(tmpdir(),'securepass-google-build-'));let context;let output;
 try{
  const {publicKey}=generateKeyPairSync('rsa',{modulusLength:2048});const der=publicKey.export({type:'spki',format:'der'});
@@ -37,7 +38,7 @@ try{
  await page.locator('#googleConnectionResult').filter({ hasText: '0 app files found' }).waitFor();
  assert.equal(await worker.evaluate(() => googleRequests.every(value => value.method === 'GET')), true);
  assert.equal(await worker.evaluate(async () => JSON.stringify(await chrome.storage.local.get(null)).includes('fictional-browser-token')), false);
- const captures = join(root, 'docs/screenshots/google-connection'); await mkdir(captures, { recursive: true });
+ const captures = screenshotPath('google-connection'); await mkdir(captures, { recursive: true });
  await page.setViewportSize({ width: 1200, height: 900 });
  await page.locator('.settings-scroll-container').evaluate(node => { node.scrollTop = 0; });
  await page.screenshot({ path: join(captures, 'management.png'), fullPage: true });

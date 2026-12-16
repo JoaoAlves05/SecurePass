@@ -203,7 +203,7 @@ npm run test:sync-browser
 | `npm run configure:google -- --config dist/google-development.json` | Gerar uma cópia com a configuração pública Google local; consultar o guia antes de a carregar. |
 | `npm run package` | Gerar `dist/SecurePass-0.2.0.zip` com os ficheiros de execução e a documentação de segurança/licença. |
 
-Os testes utilizam dados fictícios e perfis descartáveis; alguns atualizam capturas em `docs/screenshots/`. Os resultados executados e a aceitação pendente estão em [docs/VALIDATION.md](docs/VALIDATION.md). Criar o ZIP não constitui validação para distribuição.
+Os testes utilizam dados fictícios e perfis descartáveis; as capturas vão para `test-results/screenshots/` (ignorado pelo Git) e só atualizam `docs/screenshots/` com `UPDATE_SCREENSHOTS=1`. Os resultados executados e a aceitação pendente estão em [docs/VALIDATION.md](docs/VALIDATION.md). Criar o ZIP não constitui validação para distribuição.
 
 ### Estrutura do projeto
 
