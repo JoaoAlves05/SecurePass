@@ -19,7 +19,7 @@ const CLEANUP_MS = 60 * 60 * 1000;
 
 // This is a source-level release gate, not a preference that a website or a
 // stale saved setting can enable. Remove only after the documented review.
-const reviewedForProduction = () => false;
+export const reviewedForProduction = () => false;
 export function createDriveRuntime({ store = publicationStore, getToken = getBoundGoogleToken, assertAccount = assertGoogleBinding, writesReviewed = reviewedForProduction, fetchImpl, now = Date.now } = {}) {
   let running; let nextCleanup = 0;
   const administrative = createAdministrationRuntime({ getContext: () => store.context?.(), getToken, assertAccount, writesReviewed, fetchImpl });

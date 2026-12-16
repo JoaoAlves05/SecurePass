@@ -9,7 +9,7 @@ export function cancelOperation() {
   pending.dialog.removeAttribute('aria-busy');
   pending.dialog.close(); pending.resolve(null);
 }
-export function requestOperation({ title, description, fields = [], details = [], changes = [], changesLabel = 'Checkpoint differences', layout, notice, confirmLabel = 'Continue', busyLabel = 'Working…', failureMessage, danger = false, cancelOnLock = false, submit }) {
+export function requestOperation({ title, description, fields = [], details = [], changes = [], changesLabel = 'Checkpoint differences', layout, notice, confirmLabel = 'Continue', busyLabel = 'Working…', failureMessage, danger = false, cancelOnLock = false, worksLocked = false, action, submit }) {
   if (active) return Promise.reject(new Error('Finish or cancel the current operation first.'));
   const dialog = document.getElementById('operationDialog');
   dialog.classList.toggle('checkpoint-operation', layout === 'checkpoint');
@@ -48,6 +48,10 @@ export function requestOperation({ title, description, fields = [], details = []
     } else {
       input.type = field.type || 'text'; input.autocomplete = field.type === 'password' ? 'off' : 'off'; input.maxLength = field.maxLength || 1024;
     }
+    if (field.type === 'checkbox') {
+      group.classList.add('operation-check'); input.value = 'yes'; input.required = field.required !== false;
+      group.append(input, label); body.append(group); continue;
+    }
     input.required = field.required !== false; if (field.minLength) input.minLength = field.minLength;
     if (field.value !== undefined) input.value = field.value;
     const control = document.createElement('div'); control.className = 'operation-control'; control.append(input);
@@ -69,10 +73,14 @@ export function requestOperation({ title, description, fields = [], details = []
       input.setAttribute('aria-describedby', hint.id); group.append(hint);
     }
   }
+  if (action) {
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'secondary compact-btn'; button.textContent = action.label;
+    button.addEventListener('click', () => action.run(button)); body.prepend(button);
+  }
   const confirm = document.getElementById('operationConfirm'); confirm.textContent = confirmLabel; confirm.classList.toggle('destructive', danger); confirm.disabled = false;
   const cancel = document.getElementById('operationCancel'); cancel.disabled = false;
   return new Promise(resolve => {
-    active = { dialog, resolve, cancelOnLock };
+    active = { dialog, resolve, cancelOnLock, worksLocked }; dialog.toggleAttribute('data-works-locked', worksLocked);
     cancel.onclick = cancelOperation;
     dialog.oncancel = event => { event.preventDefault(); if (!confirm.disabled) cancelOperation(); };
     form.onsubmit = async event => {
@@ -106,6 +114,7 @@ export function requestOperation({ title, description, fields = [], details = []
   });
 }
 document.addEventListener('vault-ui-locked', () => {
+  if (active?.worksLocked) return;
   // A background commit may deliberately lock on completion. Do not report that as rollback.
   if (active && (active.cancelOnLock || !document.getElementById('operationConfirm').disabled)) cancelOperation();
   else if (active) {

@@ -2,6 +2,8 @@ import { authorizeMasterPassword, authenticateBiometric, updateMasterPassword, c
 import { sendMessage } from './messaging.js';
 import { refreshState } from './vaultSession.js';
 import { syncBiometricView } from './biometricSetup.js';
+import { showToast } from './toast.js';
+import { state } from '../state.js';
 
 const $ = id => document.getElementById(id);
 
@@ -109,6 +111,8 @@ export function attachMasterPasswordListeners() {
   };
 
   trigger.addEventListener('click', () => {
+    // One vault on several devices has one password; change it where they are managed.
+    if (state.driveLinked) { location.hash = '#advancedSection'; showToast('This vault is shared with your other devices. Use “Change master password everywhere”.', 'info'); return; }
     reset();
     biometricEnabled = false;
     $('masterUseBiometric').hidden = true;

@@ -33,7 +33,8 @@
     "test:administration-v2-browser": "node tests/administration2-browser.mjs",
     "test:administration-v2-delivery-browser": "node tests/administrationDelivery2-browser.mjs",
     "test:recovery-activation-browser": "node tests/recoveryActivation-browser.mjs",
-    "test:authority-adoption-browser": "node tests/authorityAdoption-browser.mjs"
+    "test:authority-adoption-browser": "node tests/authorityAdoption-browser.mjs",
+    "test:drive-vault-browser": "node tests/driveVault-browser.mjs"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.4",

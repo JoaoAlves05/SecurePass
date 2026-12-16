@@ -5,31 +5,21 @@ concluída.
 
 ## Estado guardado
 
-- Trabalho na `main`; commit e push após cada bloco estão autorizados.
-- Último bloco: descoberta e adoção interna de autoridade v2 recebida, na mesma
-  época de chaves. Contrato e limites em [AUTHORITY_ADOPTION.md](AUTHORITY_ADOPTION.md).
-- Evidência: 373 testes Node, 198 módulos, Chromium com dois perfis e restantes
-  suites relacionadas. Ver [VALIDATION.md](VALIDATION.md).
-- Não há UI/rotas públicas para a adoção nem para o kit. O gate de escrita Drive
-  de produção continua falso; nenhuma migração automática foi ativada.
+- Trabalho na `main`; commit e push após cada bloco estão autorizados, sem atribuição.
+- Implementado e testado em emulação: rotação/recuperação globais, convergência
+  v2, migração, criação e ligação de cofre, kit, forks, retenção e a interface de
+  gestão. Ver [DRIVE_LIFECYCLE.md](DRIVE_LIFECYCLE.md), [GLOBAL_ROTATION.md](GLOBAL_ROTATION.md)
+  e [VALIDATION.md](VALIDATION.md): 399 testes Node, 216 módulos, 27 suites Chromium.
+- `reviewedForProduction` em `src/sync/driveRuntime.js` continua `false`. Nenhum
+  utilizador alcança estas funções enquanto assim for.
 
-## Próxima implementação
+## O que falta (depende de ti ou de terceiros)
 
-1. Rotação/recuperação globais: nova raiz/administração, reproteção do writer,
-   histórico de chaves, kit, checkpoints e limpeza retomável de sessões/biometria.
-   Inclui adotar uma rotação recebida, hoje recusada sem alterações.
-2. Adoção num perfil novo sem cofre local (a descoberta já aceita uma raiz
-   independente), incluindo obter e validar o conteúdo e inscrever o dispositivo.
-3. Onboarding e gestão públicos, incluindo a apresentação/gravação/teste do kit
-   e cancelamento por documento; aplicar Impeccable quando houver alterações UI.
-4. Resolução de forks, rebase entre autorizações/épocas, retenção/GC, migração
-   retomável, clientes antigos/downgrade e restantes fronteiras de falha.
-5. Aceitação Google real, hardware/PRF, sites/SSO, acessibilidade e revisão
-   independente. Emulação e revisão interna não fecham estas dependências.
+1. Autorização Google real e teste com contas descartáveis (quotas, 401/403/429).
+2. Revisão independente do protocolo; só depois abrir a porta de escrita.
+3. PRF/autenticadores físicos, sites reais/SSO, leitor de ecrã, teclado.
+4. Reconciliar as linhas SC/AF/SD da checklist com esta evidência.
 
 ## Ao reabrir
 
-Ler AGENTS.md e verificar `git status` e `git log`. A fonte de aceitação é
-[IMPLEMENTATION_CHECKLIST.md](IMPLEMENTATION_CHECKLIST.md) com a evidência datada
-em [VALIDATION.md](VALIDATION.md), não as caixas históricas isoladas.
-Não fazer `git add .`; estagiar apenas os ficheiros do bloco.
+Ler AGENTS.md e verificar `git status` e `git log`. Não fazer `git add .`.

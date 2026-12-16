@@ -1,4 +1,5 @@
 import { checked } from './management.js';
+import { state } from '../state.js';
 const $ = id => document.getElementById(id);
 let sequence = 0; let busy = false;
 const messages = {
@@ -21,7 +22,7 @@ export async function refreshGoogleView() {
   $('disconnectGoogle').textContent = connection.connecting ? 'Cancel connection' : 'Disconnect';
   $('googleConnectionStatus').textContent = !connection.configured ? 'Google is not configured in this installation.'
     : connection.connecting ? 'Waiting for Google authorization…'
-    : connection.connected ? `Connected${connection.email ? ` as ${connection.email}` : ''}. Your vault has not been sent to Drive.`
+    : connection.connected ? `Connected${connection.email ? ` as ${connection.email}` : ''}${state.driveLinked ? '.' : '. Your vault has not been sent to Drive.'}`
     : messages[connection.errorCode] || 'No Google account connected. Connecting checks access without sending your vault.';
   document.dispatchEvent(new CustomEvent('google-connection-changed', { detail: { connected: connection.connected } }));
 }

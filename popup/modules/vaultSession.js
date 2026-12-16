@@ -11,8 +11,10 @@ export function resetInactivityTimer() {
   sendMessage('KEEP_ALIVE').then(response => { if (!response.ok) clearSensitiveUI(); }).finally(() => { setTimeout(() => { touching = false; }, 500); });
 }
 export function clearSensitiveUI() {
+  // Opening or recovering a vault happens while locked. Its own dialog clears
+  // its fields; a repeated locked status must not empty what is being typed.
   state.vaultUnlocked = false; state.entries = []; state.editingEntryId = null; state.generatorPassword = '';
-  document.querySelectorAll('input[type="password"], #entryNotes, #generatedResult, #passwordInput').forEach(input => { input.value = ''; });
+  document.querySelectorAll('input[type="password"]:not(dialog[data-works-locked] input), #entryNotes, #generatedResult, #passwordInput').forEach(input => { input.value = ''; });
   document.querySelectorAll('[data-toggle-password]').forEach(button => { const input = $(button.dataset.togglePassword); if (input) input.type = 'password'; button.setAttribute('aria-label', 'Show password'); });
   document.dispatchEvent(new CustomEvent('vault-ui-locked'));
   document.dispatchEvent(new CustomEvent('vault-entries-changed')); renderVaultState();

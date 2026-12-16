@@ -136,7 +136,7 @@ export function attachDriveReviewListeners() {
       message('Saving your choices…');
       await request('DRIVE_REVIEW_COMMIT', { token, decisions });
       if (current !== sequence) return;
-      token = null; cancel(); showToast('Combined vault saved. Changes are queued; Drive sending is paused.', 'success');
+      token = null; cancel(); showToast('Combined vault saved. Changes are queued for Google Drive.', 'success');
     });
   });
   $('driveConflictSearch').addEventListener('input', () => { conflictPage = 0; renderConflicts(); });

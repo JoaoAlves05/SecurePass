@@ -39,6 +39,7 @@ export async function installLocalWriter(binding, author, envelope) {
 export async function prepareMutationPublication(record, expectedRevision, signedPackets = []) {
   const context = await publicationStore.context();
   if (!context.enabled) return { binding: null };
+  if (record?.version === 3 && context.binding && await publicationStore.pauseWhenCrowded(context.binding)) return { binding: null };
   if (context.binding?.vaultId !== record?.vaultId || !context.writer) throw new Error('Drive writer is not enrolled for this vault.');
   const previous = await readLocalVaultRecordRaw();
   if (recordRevision(previous) !== expectedRevision) throw new Error('Vault changed before signing.');

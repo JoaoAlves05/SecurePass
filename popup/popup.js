@@ -16,6 +16,7 @@ import { attachMasterPasswordListeners } from './modules/masterPassword.js';
 import { attachSettingsNavigation } from './modules/settingsNavigation.js';
 import { attachDriveListeners } from './modules/drive.js';
 import { attachDriveReviewListeners } from './modules/driveReview.js';
+import { attachDriveVaultListeners } from './modules/driveVault.js';
 
 import { state } from './state.js';
 import { resetInactivityTimer, clearSensitiveUI, refreshState } from './modules/vaultSession.js';
@@ -34,6 +35,7 @@ async function initialise() {
   attachCandidateListeners(); attachUIListeners(); attachVaultUnlockListeners(); attachGeneratorListeners(); attachTesterListeners(); attachSettingsListeners(); attachBiometricListeners(); attachDataListeners(); attachSyncListeners(); attachManagementListeners(); attachSettingsNavigation(); attachMasterPasswordListeners();
   attachDriveListeners();
   attachDriveReviewListeners();
+  attachDriveVaultListeners();
   $('addEntry').addEventListener('click', () => openEntryModal());
   $('lockVault').addEventListener('click', () => lockVault(true));
   $('vaultSearch').addEventListener('input', event => { state.filter = event.target.value; renderEntries(); resetInactivityTimer(); });

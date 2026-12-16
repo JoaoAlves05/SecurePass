@@ -33,7 +33,7 @@ export async function decryptContent2(value, keys) {
 }
 export async function planContentMerge2({ inspection, record, remote, keys, state, binding, guard }) {
   const { verified } = inspection.history;
-  if (!inspection.heads.includes(remote)) throw new Error('Selected remote revision is missing. Preserve branches and review discovery again.');
+  if (!inspection.heads.includes(remote)) throw new Error('A newer version arrived in Google Drive. Cancel and review the copies again.');
   const theirs = ancestry(verified, remote); const shared = [...inspection.own].filter(id => theirs.has(id));
   const nearest = shared.filter(id => !shared.some(other => other !== id && ancestry(verified, other).has(id)));
   const local = await decryptContent2(verified.get(record.revision), keys); const incoming = await decryptContent2(verified.get(remote), keys); guard();

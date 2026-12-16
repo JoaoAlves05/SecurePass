@@ -6,7 +6,7 @@ import { readLocalVaultRecordRaw, readRecoveryRecords, getStorage } from '../uti
 import { validateMaster } from '../validation.js';
 import { loadSettings } from '../settings.js';
 import { createDriveReader } from './driveTransport.js';
-import { getBoundGoogleToken, assertGoogleBinding } from './googleConnection.js';
+import { getBoundGoogleToken, assertGoogleBinding, connectedGoogleAccount } from './googleConnection.js';
 import { discoverAuthority } from './authorityDiscovery.js';
 import { readContent } from './contentDiscovery.js';
 import { verifyAdministrationPublication2, unlockAdministrationPublication2, MAX_ADMINISTRATION_BYTES } from './administrationProtocol2.js';
@@ -56,7 +56,7 @@ function combine(payload, local) {
 
 // Internal service. Network access happens before, never under, the vault lock.
 // `account()` returns the connected { accountId, generation }.
-export function createDriveSetup({ account, getToken = getBoundGoogleToken, assertAccount = assertGoogleBinding, fetchImpl, now = Date.now } = {}) {
+export function createDriveSetup({ account = connectedGoogleAccount, getToken = getBoundGoogleToken, assertAccount = assertGoogleBinding, fetchImpl, now = Date.now } = {}) {
   const reviews = new WeakMap();
   const bind = async vaultId => { const value = await account(); return { accountId: value.accountId, generation: value.generation, vaultId }; };
   const readerFor = binding => createDriveReader({ getToken, assertBinding: () => assertAccount(binding), fetchImpl });
@@ -231,7 +231,7 @@ export function createDriveSetup({ account, getToken = getBoundGoogleToken, asse
         const before = await readAdministration(record.vaultId); const state = await verifyAdministration2(before, record); const writer = before.administration.localWriter;
         if (before.publication?.binding && before.publication.binding.vaultId === record.vaultId && before.publication.binding.accountId !== binding.accountId) throw new Error('This vault is linked to a different Google account. Connect that account to continue.');
         if (!enrolledWriter(writer, state.payload.devices)) throw new Error('This device was removed from the vault. Its local copy was kept.');
-        const stored = (await readSignedHistory(record.vaultId)).packets.some(packet => packet.publication.revisionId === record.revision);
+        const { packets } = await readSignedHistory(record.vaultId); const stored = packets.some(packet => packet.publication.revisionId === record.revision);
         const validateCommit = () => { session.assertGeneration(generation); if (active.deadline <= Date.now()) throw new Error('Vault is locked'); };
         await publicationStore.configure(binding, true);
         const previous = await readAdministration(record.vaultId); const administration = structuredClone(previous.administration);
@@ -245,9 +245,13 @@ export function createDriveSetup({ account, getToken = getBoundGoogleToken, asse
         try { await commitAdministration({ record, previous, state, authority: previous.authority, administration, writer, nextRecord, signedPacket, validateCommit }); }
         catch (error) { await publicationStore.disable(); throw error; }
         if (nextRecord) await session.activate(nextRecord, active.entries, active.bytes, active.epoch);
+        // Versions signed while sending was paused were never queued. Sending one
+        // that already arrived is harmless: the same revision is recognised.
+        await publicationStore.requeue(binding, packets);
         return { enabled: true, signed: Boolean(nextRecord) };
       } finally { active.bytes.fill(0); }
     });
   }
   return { catalog, createRemote, inspect, join, recover, resume };
 }
+export const driveSetup = createDriveSetup();

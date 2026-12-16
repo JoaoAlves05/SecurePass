@@ -61,6 +61,11 @@ export async function disconnectGoogle() {
   if (googleConfigured()) await chrome.identity.clearAllCachedAuthTokens().catch(() => {});
   return googleConnectionStatus();
 }
+export async function connectedGoogleAccount() {
+  const { state, accountId, generation } = await read();
+  if (state !== 'connected') throw new DriveError('authentication-required');
+  return { accountId, generation };
+}
 export async function assertGoogleBinding(binding) {
   const connection = await assertGeneration(binding?.generation);
   if (connection.state !== 'connected' || connection.accountId !== binding.accountId ||

@@ -952,3 +952,23 @@ body:has(.settings-panel[aria-hidden='false']) {
   padding: 12px 0 0;
   margin: 0;
 }
+
+/* Vault, devices and recovery on Google Drive. */
+.drive-vault { display: grid; min-width: 0; margin-block-start: 18px; padding: 16px 16px 4px; border-top: 1px solid var(--border); }
+.drive-vault h5 { margin: 0 0 4px; font-size: 14px; font-weight: 650; color: var(--text); }
+.drive-vault .settings-status { margin: 0 0 8px; padding-inline: 0; }
+.drive-vault-notice { margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-subtle); color: var(--text); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.drive-vault-notice:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+#driveVault .settings-action { width: 100%; margin-inline: 0; padding-inline: 0; }
+.drive-vault .settings-action[aria-busy='true'] { cursor: progress; opacity: .65; }
+.drive-devices { margin-block: 12px; min-width: 0; }
+.drive-devices h6 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--text); }
+.drive-devices ul { margin: 0; padding: 0; list-style: none; }
+.drive-devices li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.drive-devices li span { min-width: 0; overflow-wrap: anywhere; }
+.drive-devices li button { flex: none; width: auto; }
+.drive-devices .settings-info { margin: 10px 0 0; padding: 0; }
+.drive-security-code { display: inline-block; color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .02em; overflow-wrap: anywhere; }
+.operation-check { grid-template-columns: 18px minmax(0, 1fr); align-items: start; gap: 10px; font-weight: 500; }
+.operation-check input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; margin: 1px 0 0; padding: 0; accent-color: var(--primary); }
+.operation-check label { line-height: 1.5; cursor: pointer; }

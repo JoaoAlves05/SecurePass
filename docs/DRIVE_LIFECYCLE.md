@@ -44,3 +44,26 @@ and administrative history are never removed.
 - A linked vault cannot move to another Google account.
 - Reading stops at 256 unread versions or 64 MiB.
 - Evidence uses an emulated provider.
+
+## Management interface (Settings > Advanced > Google Drive)
+
+`popup/modules/driveVault.js` drives `src/sync/driveManagement.js` through the
+`DRIVE_*` management routes. Reviews are opaque identifiers owned by one
+management document; no key, signature or device public key reaches the page.
+
+- Every route that converts, links or signs a vault refuses while
+  `reviewedForProduction()` in `src/sync/driveRuntime.js` is `false`. That gate
+  is unchanged. The browser scenario opens it only in a disposable copy.
+- Offline, the outbox keeps accepting edits until 64 queued versions or 24 MiB.
+  After that new edits stay local and unsigned; "Resume syncing" signs them as
+  one later version.
+- A recovery code stays valid for 10 minutes while it is saved and tested.
+- Recovery with a kit works while locked; the dialog keeps its fields.
+- Ordinary "Change master password" points to "Change master password
+  everywhere" for a linked vault.
+
+Evidence: `npm run test:drive-vault-browser` (two Chromium profiles, local
+emulated Drive). It covers the closed gate, setup, kit, joining, adoption,
+merge, offline error, password change, locked recovery, device removal,
+pause/resume, document ownership, 320 and 1200 px in light and dark, and that
+the provider holds no plaintext, password, kit code or token.

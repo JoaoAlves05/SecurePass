@@ -1,9 +1,9 @@
 import { getDB } from '../utils/storage.js';
 import { DB_STORE_NAME } from '../constants.js';
-import { PUBLICATION_STATE_KEY as KEY, sameBinding, preparePublication, enqueuePublication } from './publicationModel.js';
+import { PUBLICATION_STATE_KEY as KEY, sameBinding, outboxCrowded, preparePublication, enqueuePublication } from './publicationModel.js';
 import { validateUploadSession } from './publicationLimits.js';
 function current(state, operation, authorizationHead) {
-  if (!state.enabled || !sameBinding(state.binding, operation.binding)) throw new Error('Drive binding changed or disabled.');
+  if (!state.enabled && !state.crowded || !sameBinding(state.binding, operation.binding)) throw new Error('Drive binding changed or disabled.');
   const found = state.operations.find(value => value.id === operation.id && sameBinding(value.binding, operation.binding));
   if (!found || found.publication.revisionId !== operation.publication.revisionId || found.publication.body !== operation.publication.body) throw new Error('Publication operation changed.');
   if (found.authorization !== undefined && found.authorization !== authorizationHead && operation.deliveryAuthorization !== authorizationHead) throw new Error('Drive authorization changed or revoked.');
@@ -45,10 +45,24 @@ export const publicationStore = {
       for (const operation of state.operations) if (operation.binding.accountId === pinned.accountId && operation.binding.vaultId === pinned.vaultId && operation.binding.generation !== pinned.generation) {
         operation.binding = pinned; operation.blocked = false; operation.nextAttempt = 0; delete operation.uploadSession;
       }
-      state.binding = pinned; state.enabled = enabled; state.administrationEnabled = enabled;
+      state.binding = pinned; state.enabled = enabled; state.administrationEnabled = enabled; delete state.crowded;
     }, true);
   },
-  disable() { return access(state => { state.enabled = false; state.administrationEnabled = false; }, true); },
+  disable() { return access(state => { delete state.crowded; state.enabled = false; state.administrationEnabled = false; }, true); },
+  // Queue summary for the management page. It never exposes contents or bodies.
+  summary() {
+    return access(state => {
+      const own = state.operations.filter(value => state.binding && value.binding.accountId === state.binding.accountId && value.binding.vaultId === state.binding.vaultId);
+      return { enabled: Boolean(state.enabled), binding: state.binding, pending: own.length, code: own[0]?.code || null, blocked: Boolean(own[0]?.blocked), crowded: Boolean(state.crowded) };
+    });
+  },
+  pauseWhenCrowded(binding) {
+    return access(state => {
+      if (!state.enabled || !sameBinding(state.binding, binding) || !outboxCrowded(state.operations)) return false;
+      // Delivery of what is already signed continues; only new signing stops.
+      state.enabled = false; state.crowded = true; return true;
+    }, true);
+  },
   context() { return access(state => ({ enabled: state.enabled, binding: state.binding, writer: state.writer || null })); },
   pendingPackets(binding) {
     return access((state, head) => {
@@ -68,7 +82,14 @@ export const publicationStore = {
     const prepared = preparePublication(binding, publication);
     return access(state => enqueuePublication(state, prepared), true);
   },
-  next() { return access(state => state.enabled ? state.operations.find(value => sameBinding(value.binding, state.binding)) || null : null); },
+  requeue(binding, packets) {
+    return access(state => {
+      if (!state.enabled || !sameBinding(state.binding, binding)) throw new Error('Drive binding changed or disabled.');
+      const last = packets.findIndex(packet => packet.publication.revisionId === state.lastAcknowledged?.revisionId);
+      for (const packet of packets.slice(last + 1)) { if (outboxCrowded(state.operations)) break; enqueuePublication(state, preparePublication(binding, packet.publication, packet.authorization)); }
+    }, true);
+  },
+  next() { return access(state => state.enabled || state.crowded ? state.operations.find(value => sameBinding(value.binding, state.binding)) || null : null); },
   assertCurrent(operation) { return access((state, head) => { current(state, operation, head); }); },
   markSending(operation, values) { return access((state, head) => { Object.assign(current(state, operation, head), { attempts: values.attempts, outcome: values.outcome }); }, true); },
   saveUploadSession(operation, session) {

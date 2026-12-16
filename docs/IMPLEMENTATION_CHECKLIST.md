@@ -4,6 +4,16 @@ Atualizada em 09/11/2026. Fonte: [SYNC_DATA_PLAN.md](SYNC_DATA_PLAN.md), versão
 
 Uma caixa marcada exige implementação e evidência indicada. Caixas abertas incluem trabalho parcial e aceitação ainda não demonstrada. Os incrementos existentes estão descritos em [SETTINGS_UX_IMPLEMENTATION.md](SETTINGS_UX_IMPLEMENTATION.md); resultados históricos em [VALIDATION.md](VALIDATION.md) não equivalem a testes desta execução.
 
+## Ciclo de vida Drive e interface de gestão — 16/12/2026
+
+Contrato e limites: [DRIVE_LIFECYCLE.md](DRIVE_LIFECYCLE.md).
+
+- [x] Convergência de conteúdo v2, incluindo chaves anteriores, avanço direto e retenção local.
+- [x] Migração v2→v3, criação do cofre remoto, ligação de perfil novo, recuperação com kit e retoma.
+- [x] Resolução de forks com prova das duas passwords; retenção remota por digest exato.
+- [x] Interface em Definições › Avançado › Google Drive, com cenário Chromium de dois perfis em emulação.
+- [ ] Porta de escrita Drive continua fechada: falta Google real, hardware/PRF, sites reais, acessibilidade e revisão independente.
+
 ## Rotação e recuperação globais — 16/12/2026
 
 Contrato e limites: [GLOBAL_ROTATION.md](GLOBAL_ROTATION.md).

@@ -26,7 +26,7 @@ const administrativeContext = value => JSON.stringify({ envelope: value.envelope
 // Owners must be derived by the trusted management router (for example via
 // masterAuthorizationOwner), never accepted from content/page message payloads.
 // No public route invokes this internal controller yet.
-export function createRecoveryActivationService({ now = Date.now } = {}) {
+export function createRecoveryActivationService({ now = Date.now, lifetimeMs = 120000 } = {}) {
   const drafts = new Map(); let closed = false;
   function discard(id, owner) {
     const item = drafts.get(id);
@@ -54,8 +54,8 @@ export function createRecoveryActivationService({ now = Date.now } = {}) {
     if (drafts.has(id) && drafts.get(id).owner !== owner) throw new Error('Recovery draft belongs to another management document.');
     clear(owner);
     if (drafts.size >= 8) throw new Error('Too many recovery drafts. Close another request first.');
-    const createdAt = now(); const item = { id, owner, input, createdAt, expiresAt: createdAt + 120000, tested: false };
-    item.timer = setTimeout(() => { if (drafts.get(id) === item) discard(id, owner); }, 120000); item.timer.unref?.();
+    const createdAt = now(); const item = { id, owner, input, createdAt, expiresAt: createdAt + lifetimeMs, tested: false };
+    item.timer = setTimeout(() => { if (drafts.get(id) === item) discard(id, owner); }, lifetimeMs); item.timer.unref?.();
     drafts.set(id, item); return item;
   }
   async function current(item) {
@@ -162,4 +162,5 @@ export function createRecoveryActivationService({ now = Date.now } = {}) {
     close() { closed = true; clear(); unsubscribe(); }
   };
 }
-export const recoveryActivation = createRecoveryActivationService();
+// Saving or printing the code takes longer than comparing two versions.
+export const recoveryActivation = createRecoveryActivationService({ lifetimeMs: 10 * 60 * 1000 });

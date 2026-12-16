@@ -304,7 +304,7 @@
           <a href="#generalSection" class="settings-category" data-settings-section="generalSection" data-settings-title="Appearance"><span class="settings-category-copy"><span class="settings-category-title">Appearance</span><span class="settings-category-description">Theme and preferences</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></a>
           <a href="#securitySection" class="settings-category" data-settings-section="securitySection" data-settings-title="Security"><span class="settings-category-copy"><span class="settings-category-title">Security</span><span class="settings-category-description">Locking, master password and biometrics</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></a>
           <a href="#backupsSection" class="settings-category" data-settings-section="backupsSection" data-settings-title="Backups &amp; recovery"><span class="settings-category-copy"><span class="settings-category-title">Backups &amp; recovery</span><span class="settings-category-description">Export, import and earlier versions</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></a>
-          <a href="#advancedSection" class="settings-category" data-settings-section="advancedSection" data-settings-title="Advanced"><span class="settings-category-copy"><span class="settings-category-title">Advanced</span><span class="settings-category-description">Chrome Sync setup and local maintenance</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></a>
+          <a href="#advancedSection" class="settings-category" data-settings-section="advancedSection" data-settings-title="Advanced"><span class="settings-category-copy"><span class="settings-category-title">Advanced</span><span class="settings-category-description">Google Drive, Chrome Sync and local maintenance</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></a>
         </nav>
         <div class="settings-scroll-container">
           <div class="settings-content-wrapper">
@@ -486,7 +486,7 @@
             </section>
             <section id="advancedSection" class="settings-section" aria-labelledby="advancedHeading" hidden>
               <div class="section-header"><h3 id="advancedHeading" tabindex="-1">Advanced</h3></div>
-              <div class="settings-group-heading"><h4>Google Drive</h4><p class="row-sub">Check your Google connection. Vault synchronization is not available yet.</p></div>
+              <div class="settings-group-heading"><h4>Google Drive</h4><p id="driveAvailability" class="row-sub">Check your Google connection. Vault synchronization is not available yet.</p></div>
               <div class="card legacy-card">
                 <p id="googleConnectionStatus" class="settings-status" role="status" aria-live="polite">Checking Google configuration…</p>
                 <p id="googleConnectionResult" class="settings-info" role="status" hidden></p>
@@ -495,6 +495,25 @@
                   <button id="inspectGoogle" class="secondary compact-btn" type="button" hidden>Check app folder</button>
                   <button id="disconnectGoogle" class="secondary compact-btn" type="button" hidden>Disconnect</button>
                 </div>
+                <section id="driveVault" class="drive-vault" aria-labelledby="driveVaultTitle" hidden>
+                  <h5 id="driveVaultTitle" tabindex="-1">Vault on Google Drive</h5>
+                  <p id="driveVaultStatus" class="settings-status" role="status" aria-live="polite"></p>
+                  <p id="driveVaultNotice" class="drive-vault-notice" role="alert" tabindex="-1" hidden></p>
+                  <button id="driveResume" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Resume syncing</span><span class="settings-action-description">Send changes saved on this device while syncing was paused.</span></span></button>
+                  <button id="driveCreate" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Set up this vault</span><span class="settings-action-description">Keep an encrypted copy of this device’s vault in Google Drive.</span></span></button>
+                  <button id="driveJoin" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Connect an existing vault</span><span class="settings-action-description">Open a vault that another device already keeps in Google Drive.</span></span></button>
+                  <button id="driveCheck" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Check for changes</span><span class="settings-action-description">Look for new versions and device changes from your other devices.</span></span></button>
+                  <div id="driveDevicesGroup" class="drive-devices" hidden>
+                    <h6 id="driveDevicesTitle">Devices</h6>
+                    <ul id="driveDevices" aria-labelledby="driveDevicesTitle"></ul>
+                    <p class="settings-info">Security code <span id="driveSecurityCode" class="drive-security-code"></span></p>
+                  </div>
+                  <button id="driveKit" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Create a recovery kit</span><span class="settings-action-description">Get a code that opens this vault if you forget the master password.</span></span></button>
+                  <button id="driveKitDisable" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Turn off the recovery kit</span><span class="settings-action-description">The code you saved will stop opening this vault.</span></span></button>
+                  <button id="drivePassword" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Change master password everywhere</span><span class="settings-action-description">Replace the password and encryption keys for every device.</span></span></button>
+                  <button id="driveForgot" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Use a recovery kit</span><span class="settings-action-description">Set a new master password with the code you saved.</span></span></button>
+                  <button id="drivePause" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Pause syncing</span><span class="settings-action-description">Keep using this vault here without sending changes.</span></span></button>
+                </section>
                 <div id="driveMergeTools" hidden>
                   <button id="inspectDriveCopies" class="secondary" type="button">Review Drive copies</button>
                   <section id="driveReviewPanel" class="drive-review-panel" aria-labelledby="driveReviewTitle" hidden>
@@ -516,7 +535,7 @@
                         <div class="drive-conflict-navigation"><button id="driveConflictPrevious" class="secondary" type="button">Previous</button><p id="driveConflictRange" class="settings-info" role="status"></p><button id="driveConflictNext" class="secondary" type="button">Next</button></div>
                       </div>
                       <div id="driveConflicts"></div>
-                      <p class="settings-info">Saving combines these versions on this device and queues the result for Drive. Sending is currently paused.</p>
+                      <p class="settings-info">Saving combines these versions on this device and queues the result for Google Drive.</p>
                       <button id="commitDriveReview" class="primary" type="submit">Save combined vault</button>
                     </form>
                     <button id="cancelDriveReview" class="secondary" type="button">Cancel review</button>

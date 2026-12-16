@@ -663,3 +663,15 @@ passwords, damaged checkpoints, lock rollback, kit recovery/consumption, kit reu
 after rotation and paused edits. The two-profile Chromium scenario also adopts a
 real rotation with only the new password. The provider is emulated.
 [Contract and limits](GLOBAL_ROTATION.md).
+
+
+## Drive lifecycle and management interface — 2026-12-16
+
+`npm test` **399/399 passed**; `npm run check` **216 modules passed**;
+`npm run package` and `git diff --check` clean. All **27** `test:*` browser
+suites passed, including the new `test:drive-vault-browser` (two Chromium
+profiles against a local emulated Drive, gate opened only in a disposable copy).
+New Node coverage: 7 content-merge tests and 10 setup/join/recovery/fork/
+retention tests. Not established: real Google authorization and quotas, physical
+authenticators, real sites, screen readers, independent protocol review.
+[Contract and limits](DRIVE_LIFECYCLE.md).
