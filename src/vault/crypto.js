@@ -46,6 +46,9 @@ async function payloadKey(bytes, record) {
 }
 const freshKeySalt = record => { if (record.version === 3) record.keySalt = encodeKey(crypto.getRandomValues(new Uint8Array(32))); };
 
+export const NEWER_FORMAT = 'This vault was saved by a newer version of SecurePass. Update the extension to open it. Nothing was changed.';
+// A record from a later release is kept as it is: never opened, repaired, replaced or exported as damaged.
+export const isNewerFormat = record => Boolean(record) && typeof record === 'object' && record.kind === 'securepass-vault' && Number.isInteger(record.version) && record.version > 3;
 export function validateRecord(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) throw new Error('Invalid vault record.');
   if (record.version === undefined) {
@@ -53,6 +56,7 @@ export function validateRecord(record) {
     if (!Number.isInteger(record.iterations) || record.iterations < 100000 || record.iterations > 2000000) throw new Error('Invalid legacy KDF.');
     return record;
   }
+  if (isNewerFormat(record)) throw new Error(NEWER_FORMAT);
   if (![2, 3].includes(record.version) || record.kind !== 'securepass-vault') throw new Error('Unsupported vault version.');
   for (const field of ['vaultId', 'revision', 'keyEpoch']) if (typeof record[field] !== 'string' || !/^[\w-]{1,64}$/.test(record[field])) throw new Error('Invalid vault identity.');
   if (!Array.isArray(record.parents) || record.parents.length > 256 || record.parents.some(id => typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id))) throw new Error('Invalid vault ancestry.');

@@ -1,7 +1,7 @@
 // Public vault service. Only background handlers call mutations; UI and content use messages.
 import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, writeLocalVaultRecordRaw, readRecoveryRecords, recordRevision, snapshotId } from './utils/storage.js';
 import { validateEntry, validateImportData, validateMaster, MAX_ENTRIES, MAX_VAULT_BYTES } from './validation.js';
-import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, protectCheckpoint, validateRecord } from './vault/crypto.js';
+import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, protectCheckpoint, validateRecord, isNewerFormat } from './vault/crypto.js';
 import { withVaultOperation as operation } from './vault/queue.js';
 import { loadRecord, commitRecord, assertCurrent, getSyncStatus as readSyncStatus } from './vault/repository.js';
 import * as session from './vault/session.js';
@@ -20,7 +20,7 @@ export { getSyncStatus, changeSyncMode, resolveSyncGeneration, retrySync, compac
 export async function vaultStatus() {
   const record = await readLocalVaultRecordRaw();
   const sync = await readSyncStatus({ localOnly: true });
-  return { initialized: Boolean(record), unlocked: record ? await session.sessionStatus(record) : false, revision: record?.revision, syncPending: Boolean((await loadSettings()).useSync && sync?.pending), syncError: sync?.error };
+  return { initialized: Boolean(record), unsupported: isNewerFormat(record), unlocked: record && !isNewerFormat(record) ? await session.sessionStatus(record) : false, revision: record?.revision, syncPending: Boolean((await loadSettings()).useSync && sync?.pending), syncError: sync?.error };
 }
 
 export function initializeVault(passphrase) {

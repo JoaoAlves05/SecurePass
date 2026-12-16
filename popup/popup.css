@@ -2980,3 +2980,6 @@ body[data-theme='dark'] #driveMergeTools .primary { color: var(--bg); background
 .save-candidate-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
 .save-candidate-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .save-candidate-actions .compact-btn { width: auto; padding: 8px 14px; min-height: 36px; font-size: 12px; }
+
+.vault-newer-format { margin: 0 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--text); font-size: 13px; line-height: 1.5; }
+.vault-newer-format[hidden], #unlockForm[hidden] { display: none; }

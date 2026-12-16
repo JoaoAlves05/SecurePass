@@ -31,6 +31,7 @@ export async function refreshState() {
   const status = await sendMessage('VAULT_STATUS');
   if (!status.ok) { showToast(status.error, 'error'); return; }
   state.vaultInitialized = status.status.initialized;
+  const newer = $('vaultNewerFormat'); newer.hidden = !status.status.unsupported; $('unlockForm').hidden = Boolean(status.status.unsupported);
   const warning = $('vaultSyncStatus'); warning.hidden = !status.status.syncPending; warning.textContent = status.status.syncPending ? `Saved locally. Sync pending: ${status.status.syncError}` : '';
   if (!status.status.unlocked) { clearSensitiveUI(); return; }
   state.vaultUnlocked = true;

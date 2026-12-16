@@ -2,7 +2,7 @@ import { validateImportData, validateVaultEntries, validateMaster } from '../val
 import { decryptBackupPayload, isEncryptedBackupEnvelope } from '../backupCrypto.js';
 import { readLocalVaultRecordRaw, recordRevision, getStorage, setStorage, removeStorage } from '../utils/storage.js';
 import { withVaultOperation } from './queue.js';
-import { createRecord, encryptEntries } from './crypto.js';
+import { createRecord, encryptEntries, isNewerFormat, NEWER_FORMAT } from './crypto.js';
 import { assertCurrent, commitRecord } from './repository.js';
 import { commitLocalRecovery } from './recovery.js';
 import * as session from './session.js';
@@ -38,6 +38,7 @@ export function planImport(current, incoming, strategy = 'keep-both') {
 export function previewBackup(data, backupPassword, strategy) {
   return withVaultOperation(async epoch => {
     const current = await readLocalVaultRecordRaw();
+    if (isNewerFormat(current)) throw new Error(NEWER_FORMAT);
     const state = current ? await session.current(current) : null;
     const incoming = await decode(data, backupPassword);
     const plan = planImport(state?.entries || [], incoming, strategy);
@@ -54,6 +55,7 @@ export function commitBackup({ data, backupPassword, token, newMasterPassword })
     if (!preview || preview.token !== token || preview.expires < Date.now()) throw new Error('Import review expired. Choose the file and review again.');
     session.assertGeneration(preview.epoch);
     const current = await readLocalVaultRecordRaw();
+    if (isNewerFormat(current)) throw new Error(NEWER_FORMAT);
     if (preview.revision !== recordRevision(current)) throw new Error('Vault changed. Review the import again.');
     if (preview.digest !== await sourceDigest(data)) throw new Error('Backup changed. Review the import again.');
     const state = current ? await session.current(current) : null;
