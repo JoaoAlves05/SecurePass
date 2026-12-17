@@ -4,7 +4,13 @@ import { masterAuthorizationOwner } from '../vault/masterAuthorization.js';
 import { validateString, validateMaster } from '../validation.js';
 import { driveManagement } from '../sync/driveManagement.js';
 
-const kit = value => validateString(value, 256, 'recovery code', true).trim();
+// A pasted code may carry its label or line breaks from the page or file. Neither can be part of
+// a valid code, and the checksum inside it is still verified in full.
+export const kit = value => {
+  const text = validateString(value, 512, 'recovery code', true).replace(/\s+/g, '');
+  const found = text.match(/SPREC1(?::[A-Za-z0-9_-]+){4}/);
+  return found ? found[0] : text.slice(0, 256);
+};
 const choices = m => ({ operationId: m.operationId, revision: m.revision || undefined, codeConfirmed: m.codeConfirmed === true, localMode: m.localMode || 'none', localPassphrase: m.localPassphrase, retainDevices: m.retainDevices === true });
 // The page needs outcomes, not keys, signatures or device public keys.
 const result = ({ count, added, remainingVersions, recoveryActive, masterChanged, reviewContent }) => ({ count, added, remainingVersions, recoveryActive, masterChanged, reviewContent });

@@ -154,8 +154,10 @@ async function removeDevice(device) {
   if (result) showToast('Device removed.', 'success');
 }
 function saveCode(code) {
-  const url = URL.createObjectURL(new Blob([`SecurePass recovery kit\n\nAnyone with this code can open your vault. Keep it offline, outside this Google account.\n\n${code}\n`], { type: 'text/plain' }));
-  const link = document.createElement('a'); link.href = url; link.download = 'SecurePass-recovery-kit.txt'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const now = new Date(); const pad = value => String(value).padStart(2, '0'); const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  // Every new code replaces the previous one, so each file says when it was made.
+  const url = URL.createObjectURL(new Blob([`SecurePass recovery kit\nCreated ${now.toLocaleString()}\n\nAnyone with this code can open your vault. Keep it offline, outside this Google account. Only the most recent kit works.\n\n${code}\n`], { type: 'text/plain' }));
+  const link = document.createElement('a'); link.href = url; link.download = `SecurePass-recovery-kit-${stamp}.txt`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 async function createKit() {
   const draftId = crypto.randomUUID(); const operationId = crypto.randomUUID(); const expectedHead = drive.head;

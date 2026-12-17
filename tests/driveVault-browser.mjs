@@ -74,7 +74,7 @@ try {
 
   // Recovery kit: shown once, typed back, then active.
   await a.start('driveKit'); await a.fill({ passphrase: PASS }); await a.submit(); await a.dialog.locator('#operation-code').waitFor(); const kit = await a.dialog.locator('#operationSummary dd').innerText(); assert.match(kit, /^SPREC1:/); await a.capture('kit');
-  const download = a.page.waitForEvent('download'); await a.dialog.getByRole('button', { name: 'Save as a file' }).click(); assert.ok((await readFile(await (await download).path(), 'utf8')).includes(kit));
+  const download = a.page.waitForEvent('download'); await a.dialog.getByRole('button', { name: 'Save as a file' }).click(); assert.ok((await readFile(await (await download).path(), 'utf8')).includes(kit)); assert.match((await download).suggestedFilename(), /^SecurePass-recovery-kit-\d{4}-\d{2}-\d{2}-\d{6}\.txt$/);
   await a.fill({ code: `${kit.slice(0, -1)}${kit.endsWith('0') ? '1' : '0'}`, saved: true }); await a.submit(); await a.dialog.locator('#operationError').waitFor({ state: 'visible' }); await a.fill({ code: kit }); await a.submit(); await a.done(); await a.sent(); await a.page.locator('#driveKitDisable').waitFor();
 
   // Second profile: compares the code, connects with the same password.
