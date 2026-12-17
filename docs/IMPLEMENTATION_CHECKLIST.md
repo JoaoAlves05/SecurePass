@@ -183,7 +183,7 @@ Issue local: [DRIVE_INTEGRATION.md](issues/DRIVE_INTEGRATION.md). Branch de impl
 - [x] Restauro local suspende Drive na mesma transação; não publica a revisão restaurada nem elimina silenciosamente a fila anterior. Rotação de época não autorizada é recusada antes do commit.
 - [x] Upload retomável até 16 MiB de pacote, blocos de 1 MiB, URI durável antes de enviar conteúdo, consulta de offset após restart e recuperação da resposta perdida. Mantém validação de bytes e reenumeração antes do acknowledgement.
 - [x] Pesquisa e paginação ancoradas, duas contas por página e controlos antes da lista. Cliques reais, pesquisa sem resultados, seleção na página seguinte e pesquisa da última de 27 contas exercitados em Chromium; fallback protegido preservado.
-- [ ] Executar ligação/inspeção com o cliente real no Chrome e registar o resultado; o utilizador faz a autorização no seu browser.
+- [x] Ligação/inspeção com o cliente real no Chrome executada em 17/12/2026 por uma conta de teste (modo Testing, ID `mhppemdaompjbcooeomnaoailgcpbjjg`): autorização `drive.appdata` concedida, "0 app files found", nada enviado. Reportado pelo utilizador; a escrita Drive continua por testar com Google real.
 - [ ] Rever independentemente formato/nonces/bootstrap e concluir ciclo administrativo, inscrição/revogação/rotação, kit, convergência e migração antes de habilitar escrita Drive.
 - [ ] Concluir AF/SC e matriz física/acessibilidade/sites. Os novos testes não fecham automaticamente os problemas SD nem a release.
 

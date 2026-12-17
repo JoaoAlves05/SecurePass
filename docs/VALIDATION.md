@@ -677,3 +677,12 @@ Scenario-by-scenario evidence is in [SCENARIO_COVERAGE.md](SCENARIO_COVERAGE.md)
 authorization and quotas, physical authenticators, real sites, screen readers, independent protocol review.
 The design detector still reports one 3.9:1 text colour that was not located; contrast of soft text and
 placeholders was raised to 4.5:1.
+
+
+## Real Google connection — 2026-12-17
+
+Reported by the maintainer in a disposable Chrome profile with the Google-configured copy (extension ID
+`mhppemdaompjbcooeomnaoailgcpbjjg`, OAuth in Testing, scope `drive.appdata` only): the account authorized after the
+"Google hasn't verified this app" notice, the panel showed the connected account, and **Check app folder** returned
+"0 app files found ... No vault data was changed or uploaded". Connection and read-only inspection are therefore
+established against real Google. Writing, joining, recovery, quotas and revocation are still only emulated.
