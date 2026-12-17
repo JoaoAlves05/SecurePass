@@ -70,7 +70,10 @@ try {
   await writeFile(runtime, source.replace('export const reviewedForProduction = () => false;', 'export const reviewedForProduction = () => true;'));
   const a = await device('first'); await a.send('INITIALIZE_VAULT', { passphrase: PASS }); await a.add('shared'); await a.page.reload(); await a.page.locator('#connectGoogle:enabled').click();
   await a.start('driveCreate'); await a.fill({ passphrase: 'Wrong fictional master 1!' }); await a.submit(); await a.dialog.locator('#operationError').waitFor({ state: 'visible' }); await a.fill({ passphrase: PASS }); await a.submit(); await a.done(); await a.sent();
-  await a.page.locator('#driveDevices li').waitFor(); await a.capture('linked'); const securityCode = await a.page.locator('#driveSecurityCode').innerText();
+  await a.page.locator('#driveDevices li').waitFor();
+  // The status line follows an edit without any other action: waiting first, then sent.
+  offline = true; { const [{ id }] = (await a.send('LIST_CREDENTIALS')).entries; const edit = await a.send('UPDATE_CREDENTIAL', { id, updates: { notes: 'status check' } }); assert.equal(edit.ok, true, edit.error); } await a.page.waitForFunction(() => /waiting to be sent/.test(document.getElementById('driveVaultStatus').textContent), null, { timeout: 15000 }); offline = false;
+  await a.flush(); await a.page.waitForFunction(() => /All changes on this device have been sent/.test(document.getElementById('driveVaultStatus').textContent), null, { timeout: 30000 }); await a.capture('linked'); const securityCode = await a.page.locator('#driveSecurityCode').innerText();
 
   // Recovery kit: shown once, typed back, then active.
   await a.start('driveKit'); await a.fill({ passphrase: PASS }); await a.submit(); await a.dialog.locator('#operation-code').waitFor(); const kit = await a.dialog.locator('#operationSummary dd').innerText(); assert.match(kit, /^SPREC1:/); await a.capture('kit');

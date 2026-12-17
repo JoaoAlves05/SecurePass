@@ -219,8 +219,8 @@ export function attachDriveVaultListeners() {
     });
     if (reviewCopies && !$('driveMergeTools').hidden) $('inspectDriveCopies').click();
   });
-  for (const event of ['management-refresh', 'vault-ui-state', 'vault-ui-locked', 'google-connection-changed']) document.addEventListener(event, refresh);
+  for (const event of ['management-refresh', 'vault-ui-state', 'vault-ui-locked', 'vault-entries-changed', 'google-connection-changed']) document.addEventListener(event, refresh);
   document.addEventListener('settings-section-changed', event => { if (event.detail.id === 'advancedSection') refresh(); });
-  setInterval(() => { if (!document.hidden && drive?.pending && !$('driveVault').hidden && !$('advancedSection').hidden) refresh(); }, 5000);
+  setInterval(() => { if (!document.hidden && drive?.linked && !$('driveVault').hidden && !$('advancedSection').hidden) refresh(); }, 5000);
   refresh();
 }
