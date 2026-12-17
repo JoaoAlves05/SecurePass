@@ -35,7 +35,7 @@ async function device(name) {
     async fill(values) { for (const [key, value] of Object.entries(values)) { const field = dialog.locator(`#operation-${key}`); if (value === true) await field.check(); else if (await field.evaluate(node => node.tagName) === 'SELECT') await field.selectOption(value); else await field.fill(value); } },
     async submit() { await dialog.locator('#operationConfirm').click(); },
     async done() { await dialog.waitFor({ state: 'hidden', timeout: 60000 }); await page.waitForFunction(() => !document.getElementById('managementActivity').textContent); },
-    async sent() { for (let index = 0; index < 200; index++) { if ((await send('DRIVE_VAULT_STATUS')).drive.pending === 0) return; await page.waitForTimeout(300); } 
+    async sent() { for (let index = 0; index < 200; index++) { if ((await send('DRIVE_VAULT_STATUS')).drive.pending === 0) return; await page.waitForTimeout(300); }
           throw new Error(`${name}: changes were not sent. ${JSON.stringify((await send('DRIVE_VAULT_STATUS')).drive)}`); },
     // Keeps the one-minute alarm and nudges it until nothing is waiting, as the real alarm would.
     async flush() { for (let index = 0; index < 40; index++) { if ((await send('DRIVE_VAULT_STATUS')).drive.pending === 0) return; await worker.evaluate(() => chrome.alarms.create('driveOutboxRetry', { when: Date.now() + 200, periodInMinutes: 1 })); await page.waitForTimeout(1500); } await this.sent(); },
