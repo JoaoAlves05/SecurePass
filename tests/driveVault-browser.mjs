@@ -35,8 +35,10 @@ async function device(name) {
     async fill(values) { for (const [key, value] of Object.entries(values)) { const field = dialog.locator(`#operation-${key}`); if (value === true) await field.check(); else if (await field.evaluate(node => node.tagName) === 'SELECT') await field.selectOption(value); else await field.fill(value); } },
     async submit() { await dialog.locator('#operationConfirm').click(); },
     async done() { await dialog.waitFor({ state: 'hidden', timeout: 60000 }); await page.waitForFunction(() => !document.getElementById('managementActivity').textContent); },
-    async sent() { for (let index = 0; index < 200; index++) { if ((await send('DRIVE_VAULT_STATUS')).drive.pending === 0) return; await page.waitForTimeout(300); } throw new Error(`${name}: changes were not sent.`); },
-    async flush() { await worker.evaluate(() => chrome.alarms.create('driveOutboxRetry', { when: Date.now() })); await this.sent(); },
+    async sent() { for (let index = 0; index < 200; index++) { if ((await send('DRIVE_VAULT_STATUS')).drive.pending === 0) return; await page.waitForTimeout(300); } 
+          throw new Error(`${name}: changes were not sent. ${JSON.stringify((await send('DRIVE_VAULT_STATUS')).drive)}`); },
+    // Keeps the one-minute alarm and nudges it until nothing is waiting, as the real alarm would.
+    async flush() { for (let index = 0; index < 40; index++) { if ((await send('DRIVE_VAULT_STATUS')).drive.pending === 0) return; await worker.evaluate(() => chrome.alarms.create('driveOutboxRetry', { when: Date.now() + 200, periodInMinutes: 1 })); await page.waitForTimeout(1500); } await this.sent(); },
     async add(username) { const result = await send('STORE_CREDENTIAL', { entry: { site: 'https://example.com', username, password: `Fictional ${username}` } }); assert.equal(result.ok, true, result.error); },
     async names() { return (await send('LIST_CREDENTIALS')).entries.map(entry => entry.username).sort(); },
     async merge() { await this.sent(); await page.locator('#driveCopySelection').waitFor({ state: 'visible' }); await page.locator('#compareDriveCopy').click(); await page.locator('#driveReviewForm').waitFor({ state: 'visible' }); await page.locator('#commitDriveReview:enabled').click(); await page.locator('#driveReviewPanel').waitFor({ state: 'hidden' }); },
@@ -71,7 +73,9 @@ try {
   const a = await device('first'); await a.send('INITIALIZE_VAULT', { passphrase: PASS }); await a.add('shared'); await a.page.reload(); await a.page.locator('#connectGoogle:enabled').click();
   await a.start('driveCreate'); await a.fill({ passphrase: 'Wrong fictional master 1!' }); await a.submit(); await a.dialog.locator('#operationError').waitFor({ state: 'visible' }); await a.fill({ passphrase: PASS }); await a.submit(); await a.done(); await a.sent();
   await a.page.locator('#driveDevices li').waitFor();
-  // The status line follows an edit without any other action: waiting first, then sent.
+  // A saved edit is sent on its own, without waiting for the minute alarm, and the status line follows it.
+  { const [{ id }] = (await a.send('LIST_CREDENTIALS')).entries; assert.equal((await a.send('UPDATE_CREDENTIAL', { id, updates: { notes: 'sent by itself' } })).ok, true); await a.page.waitForFunction(() => /All changes on this device have been sent/.test(document.getElementById('driveVaultStatus').textContent), null, { timeout: 20000 }); assert.equal((await a.send('DRIVE_VAULT_STATUS')).drive.pending, 0); }
+  // Offline, the status line shows the wait.
   offline = true; { const [{ id }] = (await a.send('LIST_CREDENTIALS')).entries; const edit = await a.send('UPDATE_CREDENTIAL', { id, updates: { notes: 'status check' } }); assert.equal(edit.ok, true, edit.error); } await a.page.waitForFunction(() => /waiting to be sent/.test(document.getElementById('driveVaultStatus').textContent), null, { timeout: 15000 }); offline = false;
   await a.flush(); await a.page.waitForFunction(() => /All changes on this device have been sent/.test(document.getElementById('driveVaultStatus').textContent), null, { timeout: 30000 }); await a.capture('linked'); const securityCode = await a.page.locator('#driveSecurityCode').innerText();
 
