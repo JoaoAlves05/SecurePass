@@ -8,6 +8,7 @@ const $ = id => document.getElementById(id);
 const clientId = crypto.randomUUID();
 const ask = (type, payload = {}) => checked(type, { clientId, ...payload });
 let drive; let sequence = 0;
+let CHROME_SYNC_INTRO = '';
 const ACTIONS = ['driveResume', 'driveCreate', 'driveJoin', 'driveCheck', 'driveKit', 'driveKitDisable', 'drivePassword', 'driveForgot', 'driveLeave', 'drivePause'];
 const password = (name, label, hint) => ({ name, label, type: 'password', hint });
 const NEW_PASSWORD = [{ ...password('next', 'New master password', 'At least 16 characters. A long, unique passphrase is a good choice.'), minLength: 16 }, password('confirmation', 'Confirm new master password')];
@@ -47,6 +48,8 @@ function render() {
   $('driveVault').hidden = !visible; state.driveLinked = Boolean(drive?.linked);
   // A vault kept in Google Drive cannot also be published through Chrome Sync, so those options only add noise.
   $('chromeSyncHeading').hidden = $('chromeSyncCard').hidden = Boolean(drive?.linked);
+  if (!CHROME_SYNC_INTRO) CHROME_SYNC_INTRO = $('chromeSyncIntro').textContent;
+  $('chromeSyncIntro').textContent = drive?.available ? 'Older method. Google Drive above sends changes automatically and is the better choice for new setups. Restoring or combining Chrome copies on another device is manual.' : CHROME_SYNC_INTRO;
   $('driveAvailability').textContent = drive?.available ? 'Keep one encrypted vault on all your devices. Google cannot read it.' : 'Check your Google connection. Vault synchronization is not available yet.';
   if (!visible) { $('driveDevices').replaceChildren(); return; }
   $('driveVaultStatus').textContent = statusText();
@@ -58,6 +61,8 @@ function render() {
     driveForgot: active && !drive.unlocked && drive.recoveryActive && drive.connected
   };
   for (const id of ACTIONS) $(id).hidden = !show[id];
+  // Rarely needed actions stay one click away instead of crowding the panel.
+  $('driveMore').hidden = !['driveCheck', 'driveKitDisable', 'driveLeave', 'drivePause'].some(id => show[id]);
   $('driveDevicesGroup').hidden = !drive.linked; $('driveSecurityCode').textContent = drive.securityCode || '';
   $('driveDevices').replaceChildren(...(drive.devices || []).map(device => {
     const item = document.createElement('li'); const name = document.createElement('span'); name.textContent = deviceName(device); item.append(name);

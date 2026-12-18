@@ -2983,3 +2983,8 @@ body[data-theme='dark'] #driveMergeTools .primary { color: var(--bg); background
 
 .vault-newer-format { margin: 0 0 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--text); font-size: 13px; line-height: 1.5; }
 .vault-newer-format[hidden], #unlockForm[hidden] { display: none; }
+
+.drive-more { margin-block-start: 8px; }
+.drive-more > summary { cursor: pointer; padding: 10px 4px; min-height: 44px; display: flex; align-items: center; color: var(--text-soft); font-size: 13px; font-weight: 600; }
+.drive-more > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.drive-more[open] > summary { color: var(--text); }

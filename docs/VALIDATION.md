@@ -4,6 +4,10 @@ All automated scenarios use fictional data and disposable browser profiles. No r
 
 Latest continuation: administrative-v2 wire and verified delivery. Latest executed results (2026-11-09): **354 Node tests and 188 checked modules passed; Chromium v1/v2 emulated administrative delivery, local-v2 transactions, protocol-v2/kit and prior signed protocol passed**. General/virtual-PRF and Settings passed at the 343-test increment; checkpoints and backup-lock at the 318-test increment. Packaging passed. Each older result below belongs to its dated increment; it does not mean every browser suite was rerun at the latest baseline. Real Google authorization, physical hardware and independent review remain open.
 
+## Drive vault scenario and WSL2 clock steps — 2026-12-18
+
+`npm run test:drive-vault-browser` fails about once in ten runs on WSL2 with "Recovery draft expired or was cancelled" or a Drive review that never closes. Sampling `Date.now()` for 90 s on the same machine showed 15 backward steps of up to 15.7 s. Recovery drafts and Drive reviews are discarded on purpose when the clock goes backwards, so this is the environment, not a product defect. A rerun passes. Latest evidence: 412 Node tests, 27 browser suites (one rerun for this reason), automatic fast-forward updates (SD16), More options grouping, Chrome Sync hidden for Drive vaults.
+
 ## Common-base three-way merge planner — 2026-11-06
 
 `vault/threeWayMerge.js` adds an internal planner over complete already-authenticated snapshots and explicit vault/epoch/base/local/remote references. Independent edits merge; deletion versus unchanged content stays deleted, while deletion versus edit requires an explicit decision. Same-revision different contents are rejected. The planner never chooses credentials by date or combines fields from different versions. Opaque in-memory reviews expose IDs/types/counts, expire after two minutes, reject clock rollback and require a synchronous live context guard. Decisions must cover exactly the reviewed conflicts. Discard or lock during asynchronous preparation prevents returning the result.

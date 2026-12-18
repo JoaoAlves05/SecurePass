@@ -503,18 +503,20 @@
                   <button id="driveResume" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Resume syncing</span><span class="settings-action-description">Send changes saved on this device while syncing was paused.</span></span></button>
                   <button id="driveCreate" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Set up this vault</span><span class="settings-action-description">Keep an encrypted copy of this device’s vault in Google Drive.</span></span></button>
                   <button id="driveJoin" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Connect an existing vault</span><span class="settings-action-description">Open a vault that another device already keeps in Google Drive.</span></span></button>
-                  <button id="driveCheck" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Check for changes</span><span class="settings-action-description">Look for new versions and device changes from your other devices.</span></span></button>
                   <div id="driveDevicesGroup" class="drive-devices" hidden>
                     <h6 id="driveDevicesTitle">Devices</h6>
                     <ul id="driveDevices" aria-labelledby="driveDevicesTitle"></ul>
                     <p class="settings-info">Security code <span id="driveSecurityCode" class="drive-security-code"></span></p>
                   </div>
                   <button id="driveKit" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Create a recovery kit</span><span class="settings-action-description">Get a code that opens this vault if you forget the master password.</span></span></button>
-                  <button id="driveKitDisable" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Turn off the recovery kit</span><span class="settings-action-description">The code you saved will stop opening this vault.</span></span></button>
                   <button id="drivePassword" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Change master password everywhere</span><span class="settings-action-description">Replace the password and encryption keys for every device.</span></span></button>
                   <button id="driveForgot" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Use a recovery kit</span><span class="settings-action-description">Set a new master password with the code you saved.</span></span></button>
+                  <details id="driveMore" class="drive-more" hidden><summary>More options</summary>
+                  <button id="driveCheck" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Check for changes</span><span class="settings-action-description">Look for new versions and device changes from your other devices.</span></span></button>
+                  <button id="driveKitDisable" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Turn off the recovery kit</span><span class="settings-action-description">The code you saved will stop opening this vault.</span></span></button>
                   <button id="driveLeave" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Move to another Google account</span><span class="settings-action-description">Leave this vault here and start a new one from this device in another account.</span></span></button>
                   <button id="drivePause" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Pause syncing</span><span class="settings-action-description">Keep using this vault here without sending changes.</span></span></button>
+                  </details>
                 </section>
                 <div id="driveMergeTools" hidden>
                   <button id="inspectDriveCopies" class="secondary" type="button">Review Drive copies</button>
@@ -544,7 +546,7 @@
                   </section>
                 </div>
               </div>
-              <div id="chromeSyncHeading" class="settings-group-heading"><h4>Chrome Sync</h4><p class="row-sub">Make encrypted vault copies available through Chrome. Restoring or combining copies on another device is manual.</p></div>
+              <div id="chromeSyncHeading" class="settings-group-heading"><h4>Chrome Sync</h4><p id="chromeSyncIntro" class="row-sub">Make encrypted vault copies available through Chrome. Restoring or combining copies on another device is manual.</p></div>
               <div id="chromeSyncCard" class="card legacy-card">
                 <p id="syncStatus" class="settings-status" role="status" aria-live="polite">Checking automatic sending…</p>
                 <button id="configureSync" class="settings-action" type="button"><span class="settings-action-copy"><span class="settings-action-title">Configure Chrome Sync</span><span class="settings-action-description">Prepare Chrome, check existing copies and space, then choose whether to send changes automatically.</span></span></button>

@@ -193,7 +193,9 @@ export function createDriveReviewService({ makeReader = defaultReader } = {}) {
     try { await assertGoogleBinding(item.binding); const result = await applyAuthenticatedMerge(item.plan, decisions); discard(token, owner); return result; }
     finally { item.committing = false; }
   }
-  return { status, inspect, preview, commit, cancel: discard, clear };
+  // True while a person has a review open, so background updates never change what they are looking at.
+  const busy = except => { prune(); return [...requests.values()].some(item => item.owner !== except); };
+  return { status, inspect, preview, commit, cancel: discard, clear, busy };
 }
 
 export const driveReview = createDriveReviewService();

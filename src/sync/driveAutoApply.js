@@ -12,6 +12,7 @@ export function createDriveAutoApply({ review = driveReview, store = publication
     if (!writesReviewed()) return { skipped: 'not-released' };
     const context = await store.context?.(); if (!context?.enabled || (await store.next())) return { skipped: 'busy' };
     if (!(await status()).unlocked) return { skipped: 'locked' };
+    if (review.busy?.(owner)) return { skipped: 'review-open' };
     const first = crypto.randomUUID(); const second = crypto.randomUUID();
     try {
       const { copies } = await review.inspect(owner, first); review.cancel(first, owner);

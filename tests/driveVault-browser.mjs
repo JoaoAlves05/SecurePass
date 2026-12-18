@@ -31,7 +31,8 @@ async function device(name) {
   const send = (type, payload = {}) => page.evaluate(message => chrome.runtime.sendMessage(message), { type, ...payload });
   const dialog = page.locator('#operationDialog');
   return { page, base, send, dialog, worker,
-    async start(id) { await page.locator(`#${id}:visible`).click(); await dialog.waitFor({ state: 'visible' }); },
+    async more() { await page.evaluate(() => { const more = document.querySelector('#driveMore'); if (more) more.open = true; }); },
+    async start(id) { await this.more(); await page.locator(`#${id}:visible`).click(); await dialog.waitFor({ state: 'visible' }); },
     async fill(values) { for (const [key, value] of Object.entries(values)) { const field = dialog.locator(`#operation-${key}`); if (value === true) await field.check(); else if (await field.evaluate(node => node.tagName) === 'SELECT') await field.selectOption(value); else await field.fill(value); } },
     async submit() { await dialog.locator('#operationConfirm').click(); },
     async done() { await dialog.waitFor({ state: 'hidden', timeout: 60000 }); await page.waitForFunction(() => !document.getElementById('managementActivity').textContent); },
@@ -41,7 +42,7 @@ async function device(name) {
     async flush() { for (let index = 0; index < 40; index++) { if ((await send('DRIVE_VAULT_STATUS')).drive.pending === 0) return; await worker.evaluate(() => chrome.alarms.create('driveOutboxRetry', { when: Date.now() + 200, periodInMinutes: 1 })); await page.waitForTimeout(1500); } await this.sent(); },
     async add(username) { const result = await send('STORE_CREDENTIAL', { entry: { site: 'https://example.com', username, password: `Fictional ${username}` } }); assert.equal(result.ok, true, result.error); },
     async names() { return (await send('LIST_CREDENTIALS')).entries.map(entry => entry.username).sort(); },
-    async merge() { await this.sent(); await page.locator('#driveCopySelection').waitFor({ state: 'visible' }); await page.locator('#compareDriveCopy').click(); await page.locator('#driveReviewForm').waitFor({ state: 'visible' }); await page.locator('#commitDriveReview:enabled').click(); await page.locator('#driveReviewPanel').waitFor({ state: 'hidden' }); },
+    async merge() { await this.sent(); await page.locator('#driveCopySelection').waitFor({ state: 'visible' }); await page.locator('#compareDriveCopy').click(); await page.locator('#driveReviewForm').waitFor({ state: 'visible' }); await page.locator('#commitDriveReview:enabled').click(); await page.locator('#driveReviewPanel').waitFor({ state: 'hidden', timeout: 20000 }).catch(async error => { throw new Error(`${error.message} review: ${await page.locator('#driveReviewMessage').innerText()} notice: ${await page.locator('#driveVaultNotice').innerText()}`); }); },
     async capture(label) {
       await mkdir(captures, { recursive: true });
       for (const [size, width, height] of [['tab', 1200, 900], ['narrow', 320, 640]]) for (const colorScheme of ['light', 'dark']) {
@@ -73,7 +74,7 @@ try {
   const a = await device('first'); await a.send('INITIALIZE_VAULT', { passphrase: PASS }); await a.add('shared'); await a.page.reload(); await a.page.locator('#connectGoogle:enabled').click();
   await a.start('driveCreate'); await a.fill({ passphrase: 'Wrong fictional master 1!' }); await a.submit(); await a.dialog.locator('#operationError').waitFor({ state: 'visible' }); await a.fill({ passphrase: PASS }); await a.submit(); await a.done(); await a.sent();
   await a.page.locator('#driveDevices li').waitFor();
-  assert.equal(await a.page.locator('#chromeSyncCard').isHidden(), true, 'Chrome Sync is hidden for a vault kept in Google Drive');
+  assert.equal(await a.page.locator('#driveMore summary').isVisible(), true, 'rare actions are grouped under More options'); assert.equal(await a.page.locator('#chromeSyncCard').isHidden(), true, 'Chrome Sync is hidden for a vault kept in Google Drive');
   // A saved edit is sent on its own, without waiting for the minute alarm, and the status line follows it.
   { const [{ id }] = (await a.send('LIST_CREDENTIALS')).entries; assert.equal((await a.send('UPDATE_CREDENTIAL', { id, updates: { notes: 'sent by itself' } })).ok, true); await a.page.waitForFunction(() => /All changes on this device have been sent/.test(document.getElementById('driveVaultStatus').textContent), null, { timeout: 20000 }); assert.equal((await a.send('DRIVE_VAULT_STATUS')).drive.pending, 0); }
   // Offline, the status line shows the wait.
@@ -106,15 +107,15 @@ try {
   await b.start('driveCheck'); await b.fill({ passphrase: NEXT }); await b.submit(); await b.done(); assert.deepEqual(await b.names(), ['from-first', 'from-second', 'offline', 'shared']); await b.flush();
 
   // Forgotten password on a locked device: the same printed code still works once.
-  await a.page.locator('#driveCheck:visible').click(); await a.merge(); await a.flush(); await a.send('LOCK_VAULT'); await a.start('driveForgot'); await a.fill({ code: kit, next: LAST, confirmation: LAST }); await a.submit(); await a.done(); await a.flush();
+  await a.more(); await a.page.locator('#driveCheck:visible').click(); await a.merge(); await a.flush(); await a.send('LOCK_VAULT'); await a.start('driveForgot'); await a.fill({ code: kit, next: LAST, confirmation: LAST }); await a.submit(); await a.done(); await a.flush();
   await a.send('LOCK_VAULT'); assert.equal((await a.send('UNLOCK_VAULT', { passphrase: NEXT })).ok, false); assert.equal((await a.send('UNLOCK_VAULT', { passphrase: LAST })).ok, true); assert.deepEqual(await a.names(), ['from-first', 'from-second', 'offline', 'shared']);
 
   // Removal, pausing, document ownership, and nothing readable at the provider.
   await a.page.reload(); await a.page.locator('#driveDevices button').click(); await a.dialog.waitFor({ state: 'visible' }); await a.fill({ passphrase: LAST }); await a.submit(); await a.done(); assert.equal(await a.page.locator('#driveDevices li').count(), 1); await a.sent();
   await b.start('driveCheck'); await b.fill({ passphrase: LAST }); await b.submit(); await b.dialog.locator('#operationError').waitFor({ state: 'visible' }); assert.match(await b.dialog.locator('#operationError').innerText(), /was removed/); await b.dialog.locator('#operationCancel').click(); assert.deepEqual(await b.names(), ['from-first', 'from-second', 'offline', 'shared']);
-  await a.page.locator('#drivePause:visible').click(); await a.page.locator('#driveResume:visible').waitFor(); await a.add('paused'); const before = files.length; await a.page.locator('#driveResume:visible').click(); await a.page.locator('#drivePause:visible').waitFor(); await a.sent(); assert.ok(files.length > before);
+  await a.more(); await a.page.locator('#drivePause:visible').click(); await a.page.locator('#driveResume:visible').waitFor(); await a.add('paused'); const before = files.length; await a.page.locator('#driveResume:visible').click(); await a.page.locator('#drivePause:visible').waitFor(); await a.sent(); assert.ok(files.length > before);
   const check = await a.send('DRIVE_DEVICES_CHECK', { clientId: crypto.randomUUID() }); assert.match((await a.send('DRIVE_DEVICES_ADOPT', { clientId: crypto.randomUUID(), token: check.token, passphrase: LAST })).error, /expired/);
-  const kept = files.length; await a.page.locator('#driveLeave:visible').click(); await a.dialog.waitFor({ state: 'visible' }); await a.fill({ passphrase: LAST }); await a.submit(); await a.done();
+  const kept = files.length; await a.more(); await a.page.locator('#driveLeave:visible').click(); await a.dialog.waitFor({ state: 'visible' }); await a.fill({ passphrase: LAST }); await a.submit(); await a.done();
   assert.equal(files.length, kept); assert.match(await a.page.locator('#driveVaultStatus').innerText(), /only on this device/); assert.equal(await a.page.locator('#chromeSyncCard').isVisible(), true); await a.page.locator('#driveCreate:visible').waitFor(); assert.deepEqual(await a.names(), ['from-first', 'from-second', 'offline', 'paused', 'shared']);
   const remote = JSON.stringify(files); for (const secret of [PASS, NEXT, LAST, kit, kit.split(':')[3], 'Fictional shared', 'from-first', 'example.com', 'fictional-private-token']) assert.equal(remote.includes(secret), false, secret);
   assert.equal(JSON.stringify(await a.page.evaluate(() => chrome.storage.local.get(null))).includes('fictional-private-token'), false);
