@@ -419,7 +419,7 @@ Cada SD deve ser reconciliado com as correções posteriores, testes persistente
 - [x] SD13 — Contadores e controlos Sync/Recovery ficam desatualizados Evidência: test:settings-browser.
 - [x] SD14 — Pending não identifica a revisão a publicar Evidência: settingsData encrypted outbox per revision.
 - [x] SD15 — Alterar auto-lock não atualiza a sessão atual Evidência: settingsData SC45.
-- [x] SD16 — Atualizações remotas lineares exigem resolução manual Evidência: contentMerge2 newer remote applied unchanged.
+- [x] SD16 — Atualizações remotas lineares exigem resolução manual Evidência: driveSetup (versão que continua a atual é aplicada sozinha; o resto espera revisão) e driveVault-browser (edição chega ao outro dispositivo sem cliques). Só com o cofre aberto, nada por enviar, uma única versão e sem conflitos.
 - [ ] SD17 — Legacy fica invisível quando surge uma geração v2
 - [ ] SD18 — Import normal não restaura diretamente numa instalação nova
 - [ ] SD19 — Preview e conflitos de importação insuficientes

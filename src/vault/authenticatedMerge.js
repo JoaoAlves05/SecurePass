@@ -14,6 +14,9 @@ export function authenticatedMergeContext(plan) {
   return context;
 }
 
+// True when the other version already contains this device's current version, so applying it changes nothing else.
+export const isFastForward = plan => Boolean(authenticatedPlans.get(plan)?.forward);
+
 // Protocol adapters register a plan only after authenticating its sources.
 export function registerAuthenticatedPlan(plan, context) { authenticatedPlans.set(plan, Object.freeze(context)); }
 

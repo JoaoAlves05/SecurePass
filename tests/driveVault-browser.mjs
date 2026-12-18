@@ -73,6 +73,7 @@ try {
   const a = await device('first'); await a.send('INITIALIZE_VAULT', { passphrase: PASS }); await a.add('shared'); await a.page.reload(); await a.page.locator('#connectGoogle:enabled').click();
   await a.start('driveCreate'); await a.fill({ passphrase: 'Wrong fictional master 1!' }); await a.submit(); await a.dialog.locator('#operationError').waitFor({ state: 'visible' }); await a.fill({ passphrase: PASS }); await a.submit(); await a.done(); await a.sent();
   await a.page.locator('#driveDevices li').waitFor();
+  assert.equal(await a.page.locator('#chromeSyncCard').isHidden(), true, 'Chrome Sync is hidden for a vault kept in Google Drive');
   // A saved edit is sent on its own, without waiting for the minute alarm, and the status line follows it.
   { const [{ id }] = (await a.send('LIST_CREDENTIALS')).entries; assert.equal((await a.send('UPDATE_CREDENTIAL', { id, updates: { notes: 'sent by itself' } })).ok, true); await a.page.waitForFunction(() => /All changes on this device have been sent/.test(document.getElementById('driveVaultStatus').textContent), null, { timeout: 20000 }); assert.equal((await a.send('DRIVE_VAULT_STATUS')).drive.pending, 0); }
   // Offline, the status line shows the wait.
@@ -94,6 +95,11 @@ try {
 
   // Offline edits stay local. Changing the password everywhere reaches the other device.
   await b.page.locator('#driveCheck:visible').click(); await b.merge(); assert.deepEqual(await b.names(), ['from-first', 'from-second', 'shared']); await b.flush();
+  // Two devices on the same line receive each other's edits without any click.
+  { const [{ id }] = (await b.send('LIST_CREDENTIALS')).entries.filter(entry => entry.username === 'shared'); assert.equal((await b.send('UPDATE_CREDENTIAL', { id, updates: { notes: 'arrived by itself' } })).ok, true); await b.flush();
+    const notes = async () => (await a.send('LIST_CREDENTIALS')).entries.find(entry => entry.username === 'shared').notes;
+    for (let index = 0; index < 40 && await notes() !== 'arrived by itself'; index++) { await a.worker.evaluate(() => chrome.alarms.create('driveOutboxRetry', { when: Date.now() + 200, periodInMinutes: 1 })); await a.page.waitForTimeout(1500); }
+    assert.equal(await notes(), 'arrived by itself'); }
   await a.page.evaluate(() => { location.hash = '#securitySection'; }); await a.page.locator('#changeMasterKeyBtn:enabled').click(); await a.page.locator('#drivePassword').waitFor({ state: 'visible' });
   await a.start('drivePassword'); await a.fill({ passphrase: PASS, next: NEXT, confirmation: 'different fictional value' }); await a.submit(); await a.dialog.locator('#operationError').waitFor({ state: 'visible' }); await a.fill({ passphrase: PASS, next: NEXT, confirmation: NEXT }); await a.submit(); await a.done(); await a.flush();
   offline = true; await b.add('offline'); await b.page.locator('#driveCheck:visible').click(); await b.page.locator('#driveVaultNotice:visible').waitFor({ timeout: 60000 }); assert.match(await b.page.locator('#driveVaultNotice').innerText(), /temporarily unavailable/); offline = false;
@@ -109,11 +115,11 @@ try {
   await a.page.locator('#drivePause:visible').click(); await a.page.locator('#driveResume:visible').waitFor(); await a.add('paused'); const before = files.length; await a.page.locator('#driveResume:visible').click(); await a.page.locator('#drivePause:visible').waitFor(); await a.sent(); assert.ok(files.length > before);
   const check = await a.send('DRIVE_DEVICES_CHECK', { clientId: crypto.randomUUID() }); assert.match((await a.send('DRIVE_DEVICES_ADOPT', { clientId: crypto.randomUUID(), token: check.token, passphrase: LAST })).error, /expired/);
   const kept = files.length; await a.page.locator('#driveLeave:visible').click(); await a.dialog.waitFor({ state: 'visible' }); await a.fill({ passphrase: LAST }); await a.submit(); await a.done();
-  assert.equal(files.length, kept); assert.match(await a.page.locator('#driveVaultStatus').innerText(), /only on this device/); await a.page.locator('#driveCreate:visible').waitFor(); assert.deepEqual(await a.names(), ['from-first', 'from-second', 'offline', 'paused', 'shared']);
+  assert.equal(files.length, kept); assert.match(await a.page.locator('#driveVaultStatus').innerText(), /only on this device/); assert.equal(await a.page.locator('#chromeSyncCard').isVisible(), true); await a.page.locator('#driveCreate:visible').waitFor(); assert.deepEqual(await a.names(), ['from-first', 'from-second', 'offline', 'paused', 'shared']);
   const remote = JSON.stringify(files); for (const secret of [PASS, NEXT, LAST, kit, kit.split(':')[3], 'Fictional shared', 'from-first', 'example.com', 'fictional-private-token']) assert.equal(remote.includes(secret), false, secret);
   assert.equal(JSON.stringify(await a.page.evaluate(() => chrome.storage.local.get(null))).includes('fictional-private-token'), false);
   assert.deepEqual(errors, []);
-  console.log('Drive vault UI passed: closed shipped gate, setup, recovery kit, second profile, adoption, merge, offline error, password change, locked recovery, device removal, pause/resume, leaving for another account, document ownership, 320/1200px light/dark, ciphertext-only provider. Emulated Google only.');
+  console.log('Drive vault UI passed: closed shipped gate, setup, recovery kit, second profile, adoption, merge, edits that arrive by themselves, offline error, password change, locked recovery, device removal, pause/resume, leaving for another account, document ownership, 320/1200px light/dark, ciphertext-only provider. Emulated Google only.');
 } catch (error) {
   for (const context of opened) for (const page of context.pages()) console.error(await page.evaluate(() => ({ status: document.querySelector('#driveVaultStatus')?.textContent, notice: document.querySelector('#driveVaultNotice')?.textContent, error: document.querySelector('#operationError')?.textContent, toast: document.querySelector('#toast')?.textContent, review: document.querySelector('#driveReviewMessage')?.textContent })).catch(() => null));
   console.error(errors); throw error;

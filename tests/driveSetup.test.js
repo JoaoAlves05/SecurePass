@@ -150,3 +150,20 @@ test('a crowded offline queue keeps saving locally, drains when delivery returns
   const summary = await publicationStore.summary(); assert.equal(summary.crowded, false); assert.equal(summary.pending, 0);
   await joined(f); assert.equal((await vault.listCredentials()).length, 72);
 });
+test('a version that simply continues this one is applied by itself, and anything else waits for review', async () => {
+  const { createDriveAutoApply } = await import('../src/sync/driveAutoApply.js');
+  const f = await first(); const a = await dump(); await joined(f); await deliverAll(f.server); const b = await dump(); const adoption = createAuthorityAdoption(options(f.server));
+  // Enrolling a device gives each side its own version once; one manual combination puts them on the same line.
+  await restore(a, PASS); await adoption.adopt(PASS, await adoption.review()); await deliverAll(f.server); const adopted = await dump();
+  await restore(b, PASS); await mergeAll(f.server); await deliverAll(f.server); const together = await dump();
+  await restore(adopted, PASS); await mergeAll(f.server); await deliverAll(f.server); const first_ = await dump();
+  await restore(together, PASS); await vault.updateCredential('shared', { notes: 'edited on the other device' }); await deliverAll(f.server);
+  await restore(first_, PASS); const auto = createDriveAutoApply({ review: reviewFor(f.server), writesReviewed: () => true, owner: 'automatic-update' });
+  await vault.lockVault(); assert.deepEqual(await auto.run(), { skipped: 'locked' }); await vault.unlockVault(PASS);
+  assert.deepEqual(await auto.run(), { applied: true, count: 1 }); assert.equal((await vault.listCredentials())[0].notes, 'edited on the other device'); assert.equal((await publicationStore.summary()).pending, 0);
+  assert.deepEqual(await auto.run(), { skipped: 'nothing-new' });
+  // This device has its own unsent edit, then the other device continues: a person decides.
+  await restore(together, PASS); await vault.updateCredential('shared', { notes: 'second edit elsewhere' }); await deliverAll(f.server);
+  await restore(first_, PASS); await publicationStore.disable(); await vault.updateCredential('shared', { notes: 'local edit while paused' });
+  assert.deepEqual(await auto.run(), { skipped: 'busy' }); assert.equal((await vault.listCredentials())[0].notes, 'local edit while paused');
+});

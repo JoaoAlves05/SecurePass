@@ -45,6 +45,8 @@ function statusText() {
 function render() {
   const visible = Boolean(drive?.available && (drive.connected || drive.linked));
   $('driveVault').hidden = !visible; state.driveLinked = Boolean(drive?.linked);
+  // A vault kept in Google Drive cannot also be published through Chrome Sync, so those options only add noise.
+  $('chromeSyncHeading').hidden = $('chromeSyncCard').hidden = Boolean(drive?.linked);
   $('driveAvailability').textContent = drive?.available ? 'Keep one encrypted vault on all your devices. Google cannot read it.' : 'Check your Google connection. Vault synchronization is not available yet.';
   if (!visible) { $('driveDevices').replaceChildren(); return; }
   $('driveVaultStatus').textContent = statusText();
@@ -215,7 +217,7 @@ export function attachDriveVaultListeners() {
     let reviewCopies = false;
     await runManagement(async () => {
       notice(); $(id).setAttribute('aria-busy', 'true');
-      try { reviewCopies = await task() === true; } catch (error) { notice(explain(error).message); } finally { $(id).removeAttribute('aria-busy'); }
+      try { reviewCopies = await task() === true; } catch (error) { notice(explain(error).message); } finally { $(id).removeAttribute('aria-busy'); await refresh(); }
     });
     if (reviewCopies && !$('driveMergeTools').hidden) $('inspectDriveCopies').click();
   });

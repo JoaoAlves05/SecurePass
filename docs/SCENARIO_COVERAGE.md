@@ -72,5 +72,5 @@ screen readers or independent protocol review. The Drive write gate stays closed
 
 SC01-SC02 and the AF rows (autofill) are unchanged by this work: their evidence stays in
 [VALIDATION.md](VALIDATION.md) and they still need physical authenticators, real sites and a screen-reader review.
-SD04, SD07, SD09, SD10, SD17, SD18, SD19, SD20 and SD21 remain open: they are partly covered but their own notes
+SD16 is closed by automatic fast-forward updates (see DRIVE_LIFECYCLE.md). SD04, SD07, SD09, SD10, SD17, SD18, SD19, SD20 and SD21 remain open: they are partly covered but their own notes
 list unfinished parts (garbage collection of orphans, aggregate export, legacy visibility, dialog overlap).

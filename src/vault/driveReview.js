@@ -8,7 +8,7 @@ import { createDriveReader, DriveError } from '../sync/driveTransport.js';
 import { googleConfigured, assertGoogleBinding, getBoundGoogleToken } from '../sync/googleConnection.js';
 import { verifySignedPublication } from '../sync/signedProtocol.js';
 import { planDriveMerge } from './driveMerge.js';
-import { MAX_HISTORY_BYTES, MAX_HISTORY_RECORDS } from './authenticatedMerge.js';
+import { MAX_HISTORY_BYTES, MAX_HISTORY_RECORDS, isFastForward } from './authenticatedMerge.js';
 import { describeThreeWayMerge, discardThreeWayMerge } from './threeWayMerge.js';
 import { applyAuthenticatedMerge } from './mergeService.js';
 import { decryptPayloadWithKey } from './crypto.js';
@@ -182,7 +182,7 @@ export function createDriveReviewService({ makeReader = defaultReader } = {}) {
         await recheck(value, item);
         clearTimeout(item.timer); item.createdAt = Date.now(); item.expiresAt = item.plan.expiresAt;
         item.timer = setTimeout(() => { if (requests.get(token) === item) discard(token, owner); }, Math.max(0, item.expiresAt - Date.now()));
-        return { token, ...describeThreeWayMerge(item.plan) };
+        return { token, fastForward: isFastForward(item.plan), ...describeThreeWayMerge(item.plan) };
       } finally { value.active.bytes.fill(0); }
     })().catch(error => { if (requests.get(token) === item) discard(token, owner); throw error; });
   }

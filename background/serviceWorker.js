@@ -14,6 +14,7 @@ import { clearCheckpointPreviews } from '../src/vault/checkpoints.js';
 import { withVaultLock } from '../src/vault/queue.js';
 import { driveHandlers } from '../src/messageHandlers/driveHandlers.js';
 import { driveRuntime } from '../src/sync/driveRuntime.js';
+import { driveAutoApply } from '../src/sync/driveAutoApply.js';
 import { driveReview } from '../src/vault/driveReview.js';
 
 const handlers = new Map([...vaultHandlers, ...biometricHandlers, ...utilHandlers, ...driveHandlers]);
@@ -31,7 +32,7 @@ ready.then(async () => {
 const SAVES = new Set(['STORE_CREDENTIAL', 'UPDATE_CREDENTIAL', 'DELETE_CREDENTIAL', 'PROMPT_SAVE_CREDENTIAL', 'CLEAR_VAULT_ENTRIES', 'IMPORT_VAULT', 'COMMIT_BACKUP', 'RESTORE_RECOVERY', 'DRIVE_REVIEW_COMMIT']);
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.target === 'offscreen') return; // Only the offscreen document responds to its protocol.
-  if (message?.type === 'VAULT_LOCKED') return;
+  if (message?.type === 'VAULT_LOCKED' || message?.type === 'VAULT_ENTRIES_CHANGED') return;
   const run = async () => {
     await ready;
     authorizeMessage(message, sender);
@@ -61,7 +62,7 @@ onVaultLock(() => {
 });
 chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name === 'syncOutboxRetry') retryPendingSync().catch(() => {});
-  if (alarm.name === 'driveOutboxRetry') driveRuntime.run().catch(() => {});
+  if (alarm.name === 'driveOutboxRetry') driveRuntime.run().then(() => driveAutoApply.run()).catch(() => {});
   if (alarm.name === 'authRequestCleanup') expireRequests().catch(() => {});
   if (alarm.name === 'webauthnCleanup') expireCeremonies().catch(() => {});
   if (alarm.name === 'candidateCleanup') listCandidates().catch(() => {});

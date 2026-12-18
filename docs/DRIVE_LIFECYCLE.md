@@ -48,6 +48,15 @@ and administrative history are never removed.
 - Reading stops at 256 unread versions or 64 MiB.
 - Evidence uses an emulated provider.
 
+## Automatic updates
+
+On the one-minute alarm, after delivery, `src/sync/driveAutoApply.js` applies another device's version without a
+click, and only when nothing can be lost: the vault is open, nothing here is waiting to be sent, exactly one
+other version exists, it already contains this device's current version (a fast-forward) and has no conflicts.
+Anything else, such as concurrent edits, several versions, a locked vault or unsent changes, stays a review in
+**Review Drive copies**. Enrolling a device gives each side one version of its own, so the first combination
+after joining is still a review. A saved edit also starts delivery immediately instead of waiting for the alarm.
+
 ## Management interface (Settings > Advanced > Google Drive)
 
 `popup/modules/driveVault.js` drives `src/sync/driveManagement.js` through the

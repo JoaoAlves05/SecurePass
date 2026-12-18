@@ -61,6 +61,7 @@ async function initialise() {
   document.querySelector('.app-version').textContent = `v${chrome.runtime.getManifest().version}`;
   chrome.runtime.onMessage.addListener(message => {
     if (message.type === 'VAULT_LOCKED') clearSensitiveUI();
+    if (message.type === 'VAULT_ENTRIES_CHANGED') refreshState().catch(() => {});
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState().catch(() => clearSensitiveUI()); });
   let refreshing = false;
