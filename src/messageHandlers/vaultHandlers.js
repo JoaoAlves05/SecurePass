@@ -1,0 +1,58 @@
+import * as vault from '../cryptoVault.js';
+import { createVaultBackup, validateMaster, validateBackupPassword, validateString, validateEntry, validateImportData } from '../validation.js';
+import { decryptBackupPayload, encryptBackupPayload, isEncryptedBackupEnvelope } from '../backupCrypto.js';
+import { wipeDevice } from '../vault/recovery.js';
+
+import { previewBackup, commitBackup } from '../vault/backupService.js';
+import { masterAuthorizationOwner, cancelMasterAuthorization } from '../vault/masterAuthorization.js';
+import { withVaultLock } from '../vault/queue.js';
+import { checkpointStatus, previewCheckpoint, recoverCheckpoint, removeCheckpoints, clearCheckpointPreviews } from '../vault/checkpoints.js';
+
+export const vaultHandlers = new Map([
+  ['VAULT_STATUS', async () => withVaultLock(async () => ({ status: await vault.vaultStatus() }))],
+  ['INITIALIZE_VAULT', async m => ({ created: await vault.initializeVault(validateMaster(m.passphrase, true)) })],
+  ['UNLOCK_VAULT', async m => ({ data: await vault.unlockVault(validateMaster(m.passphrase)) })],
+  ['LOCK_VAULT', async () => { await vault.lockVault(); return {}; }],
+  ['LIST_CREDENTIALS', async () => withVaultLock(async () => ({ ...await vault.vaultStatus(), entries: await vault.listCredentials() }))],
+  ['STORE_CREDENTIAL', async m => ({ entry: await vault.storeCredential(validateEntry(m.entry)) })],
+  ['UPDATE_CREDENTIAL', async m => ({ entry: await vault.updateCredential(validateString(m.id, 64, 'id', true), validateEntry(m.updates, true)) })],
+  ['DELETE_CREDENTIAL', async m => { await vault.deleteCredential(validateString(m.id, 64, 'id', true)); return {}; }],
+  ['KEEP_ALIVE', async () => ({ alive: await vault.keepAlive() })],
+  ['AUTHORIZE_MASTER_PASSWORD', async (m, s) => {
+    const owner = masterAuthorizationOwner(m, s);
+    const { authorization, expiresAt } = await vault.unlockVault(validateMaster(m.passphrase), owner);
+    return { authorization, expiresAt };
+  }],
+  ['CANCEL_MASTER_PASSWORD', async (m, s) => {
+    const owner = masterAuthorizationOwner(m, s);
+    if (typeof m.authorization !== 'string' || m.authorization.length > 64) throw new Error('Invalid authorization.');
+    await withVaultLock(() => cancelMasterAuthorization(owner, m.authorization));
+    return {};
+  }],
+  ['CHANGE_MASTER_PASSWORD', async (m, s) => {
+    await vault.changeMasterPasswordAuthorized(m.authorization, validateMaster(m.newPassphrase, true), masterAuthorizationOwner(m, s));
+    return {};
+  }],
+  ['EXPORT_VAULT', async m => {
+    const state = await vault.requireVault();
+    const data = await encryptBackupPayload(createVaultBackup(state.entries), validateBackupPassword(m.backupPassword, true));
+    vault.assertVaultGeneration(state.epoch);
+    return { data, encrypted: true };
+  }],
+  ['PREVIEW_BACKUP', async m => previewBackup(m.data, m.backupPassword, m.strategy)],
+  ['COMMIT_BACKUP', commitBackup],
+  ['CLEAR_VAULT_ENTRIES', async m => {
+    await vault.clearVaultEntries(m.passphrase, m.expectedRevision);
+    return {};
+  }],
+  ['WIPE_DEVICE', async m => { await wipeDevice(m.passphrase, { force: m.force === true, confirmation: m.confirmation }); return {}; }],
+  ['RECOVERY_ARCHIVE_STATUS', async () => ({ snapshots: await checkpointStatus() })],
+  ['PREVIEW_CHECKPOINT', async (m, s) => previewCheckpoint(validateString(m.id, 80, 'checkpoint', true), m.mode, masterAuthorizationOwner(m, s))],
+  ['RECOVER_CHECKPOINT', async (m, s) => recoverCheckpoint(m.token, m.entryId, masterAuthorizationOwner(m, s))],
+  ['REMOVE_CHECKPOINTS', async m => { await removeCheckpoints(validateMaster(m.passphrase), m.expectedRevision, m.id === undefined ? undefined : validateString(m.id, 80, 'checkpoint', true)); return {}; }],
+  ['CANCEL_CHECKPOINT_PREVIEW', async (m, s) => {
+    const owner = masterAuthorizationOwner(m, s);
+    await withVaultLock(() => clearCheckpointPreviews(owner, validateString(m.token, 64, 'preview', true)));
+    return {};
+  }],
+]);
