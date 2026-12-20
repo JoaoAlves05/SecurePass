@@ -1,0 +1,83 @@
+import { handleCheckpointAction, attachCheckpointListeners } from './checkpoints.js';
+import { ensureVaultAccessible } from './vault.js';
+import { showToast } from './toast.js';
+import { requestOperation } from './operationDialog.js';
+import { checked, runManagement } from './management.js';
+export function downloadJSON(data, name) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const anchor = document.createElement('a'); anchor.href = url; anchor.download = name; anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const password = (name = 'password', label = 'Master password') => ({ name, label, type: 'password' });
+async function accessibleDestination() {
+  const { status } = await checked('VAULT_STATUS');
+  if (status.initialized && !await ensureVaultAccessible('Unlock the current vault before changing its data.')) return null;
+  // Unlocking a legacy vault can migrate its revision; capture the destination afterwards.
+  return (await checked('VAULT_STATUS')).status;
+}
+async function readBackupFile(file) {
+  if (file.size > 16 * 1024 * 1024) throw new Error('This file is larger than 16 MiB and cannot be imported.');
+  try { return JSON.parse(await file.text()); } catch { throw new Error('This file is not a valid JSON backup.'); }
+}
+async function importFile(input) {
+  const data = await readBackupFile(input);
+  const status = await accessibleDestination(); if (!status) return;
+  const encrypted = data.kind === 'securepass-encrypted-backup';
+  const review = await requestOperation({
+    title: encrypted ? 'Unlock your backup' : 'Review unencrypted backup',
+    cancelOnLock: true,
+    description: encrypted ? 'Use the backup password chosen when this file was exported. Your current vault’s master password will stay the same.' : 'This file contains unencrypted credentials. Import it only from a source you trust.',
+    fields: [...(encrypted ? [password('backupPassword', 'Backup password')] : []), { name: 'strategy', label: 'If an account differs', options: [{ value: 'keep-both', label: 'Keep both versions' }, { value: 'skip', label: 'Keep current entries' }, { value: 'replace', label: 'Replace matching entries' }] }],
+    confirmLabel: 'Preview import',
+    submit: async values => ({ ...await checked('PREVIEW_BACKUP', { data, backupPassword: values.backupPassword, strategy: values.strategy }), backupPassword: values.backupPassword })
+  });
+  if (!review) return;
+  try {
+    const result = await requestOperation({
+      title: review.destinationExists ? 'Confirm import' : 'Create a vault from backup',
+      description: `${review.new} new · ${review.identical} identical · ${review.conflicts} conflicting accounts.\n${review.imported} entries will be imported. ${review.destinationExists ? 'A recovery copy of your current vault is kept.' : 'Choose a master password for the new local vault. This is separate from the backup password.'}`,
+      fields: review.destinationExists ? [] : [password('masterPassword', 'New master password (at least 16 characters)'), password('confirmation', 'Confirm new master password')],
+      confirmLabel: review.destinationExists ? 'Import entries' : 'Create local vault',
+      submit: values => {
+        if (!review.destinationExists && values.masterPassword !== values.confirmation) throw new Error('Master passwords do not match. No vault was created.');
+        return checked('COMMIT_BACKUP', { data, backupPassword: review.backupPassword, token: review.token, newMasterPassword: values.masterPassword });
+      }
+    });
+    if (result) showToast(`Imported ${result.count} entries.`, 'success');
+  } finally { review.backupPassword = undefined; }
+}
+export function attachDataListeners() {
+  attachCheckpointListeners();
+  const $ = id => document.getElementById(id); const file = $('importVaultFile');
+  $('exportVault').addEventListener('click', () => runManagement(async () => {
+    if (!await ensureVaultAccessible('Unlock your vault to export a backup.')) return;
+    const result = await requestOperation({ title: 'Export encrypted backup', description: 'Download a password-protected copy of your current vault.', fields: [{ ...password('backupPassword', 'Backup password'), hint: 'At least 12 characters. Choose a separate password from your master password.' }, password('confirmation', 'Confirm backup password')], notice: { title: 'Keep your backup password safe', text: 'You’ll need it to restore this file. Store your backup somewhere safe outside this device.' }, confirmLabel: 'Export backup', busyLabel: 'Encrypting…', submit: values => {
+      if (values.backupPassword !== values.confirmation) throw new Error('Backup passwords do not match.');
+      return checked('EXPORT_VAULT', { backupPassword: values.backupPassword });
+    } });
+    if (result) { downloadJSON(result.data, `securepass-backup-${new Date().toISOString().slice(0, 10)}.json`); showToast('Encrypted backup download requested.', 'success'); }
+  }));
+  $('importVaultBtn').addEventListener('click', () => file.click());
+  file.addEventListener('change', () => { const input = file.files[0]; file.value = ''; if (input) runManagement(() => importFile(input)); });
+  $('clearVault').addEventListener('click', () => runManagement(async () => {
+    if (!await ensureVaultAccessible('Unlock the current vault before clearing entries.')) return;
+    const { status } = await checked('VAULT_STATUS');
+    const result = await requestOperation({ title: 'Clear current entries', description: `All current entries will be removed. Encrypted recovery history remains.`, fields: [password()], confirmLabel: 'Clear entries', danger: true, submit: values => checked('CLEAR_VAULT_ENTRIES', { passphrase: values.password, expectedRevision: status.revision }) });
+    if (result) showToast('Entries cleared; recovery history retained.', 'success');
+  }));
+  $('snapshotList').addEventListener('click', event => {
+    const button = event.target.closest('button[data-snapshot-action]');
+    if (!button || !$('snapshotList').contains(button)) return;
+    const { snapshotId: id, snapshotAction: action } = button.dataset;
+    runManagement(async () => {
+      const { snapshots } = await checked('RECOVERY_ARCHIVE_STATUS');
+      const selected = snapshots.find(item => item.id === id);
+      if (!selected) throw new Error('This version is no longer available. Review the updated history.');
+      await handleCheckpointAction(selected, action);
+    });
+  });
+  $('wipeDevice').addEventListener('click', () => runManagement(async () => {
+    const result = await requestOperation({ title: 'Erase only this device', description: 'Deletes the local vault, checkpoints, biometric setup and preferences. If you cannot unlock damaged or forgotten data, choose erase without unlocking and type ERASE THIS DEVICE.', fields: [{ name: 'mode', label: 'Verification', options: [{ value: 'password', label: 'Verify current master password' }, { value: 'force', label: 'Erase without unlocking (irreversible)' }] }, { ...password(), required: false }, { name: 'confirmation', label: 'Type ERASE THIS DEVICE for erasure without unlocking', required: false }], confirmLabel: 'Erase this device', danger: true, submit: values => checked('WIPE_DEVICE', { passphrase: values.password, force: values.mode === 'force', confirmation: values.confirmation }) });
+    if (result) location.reload();
+  }));
+}

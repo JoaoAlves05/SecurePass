@@ -1,0 +1,73 @@
+/* Recovery uses bounded task surfaces in both the popup and management tab. */
+.unlock-dialog {
+  inset: 50% auto auto 50%;
+  width: min(336px, calc(100vw - 32px));
+  height: auto;
+  max-height: calc(100dvh - 24px);
+  transform: translate(-50%, -50%);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .16);
+}
+.unlock-dialog .unlock-content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 26px);
+  padding: 0;
+  overflow-y: auto;
+  background: var(--bg);
+}
+.unlock-heading { padding: 18px 18px 0; }
+.unlock-heading h3 { margin: 0 0 4px; font-size: 17px; line-height: 1.3; font-weight: 650; }
+.unlock-heading p { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.unlock-body { padding: 16px 18px 0; }
+.unlock-body .field-group { margin: 0; }
+.unlock-body label { font-size: 12px; }
+.unlock-body input { min-height: 40px; box-shadow: none; }
+.unlock-actions { display: flex; align-items: center; gap: 8px; padding: 16px 18px 18px; }
+.unlock-actions button { width: auto; min-height: 40px; padding: 8px 14px; border-radius: var(--radius-sm); box-shadow: none; font-size: 13px; }
+.unlock-actions .unlock-cancel { margin-right: auto; padding: 8px 0; }
+.unlock-alternative { display: flex; }
+.auth-method-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.auth-method-row > .input-wrapper { flex: 1 1 0; min-width: 0; border-radius: var(--radius-sm); }
+.auth-method-row > .input-wrapper:focus-within { transform: none; }
+.auth-method-row .input-wrapper input { height: 40px; min-height: 40px; min-width: 0; }
+.auth-method-row .biometric-auth { display: grid; place-items: center; flex: 0 0 40px; width: 40px; min-width: 40px; height: 40px; min-height: 40px; padding: 8px; margin: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-subtle); color: var(--text); box-shadow: none; transform: none; }
+.auth-method-row .biometric-auth:hover { background: var(--primary-soft); border-color: var(--primary); }
+.auth-method-row .biometric-auth:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.auth-method-row .biometric-auth[hidden] { display: none; }
+.auth-method-row .biometric-auth svg { width: 22px; height: 22px; }
+.unlock-cancel { border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 13px; cursor: pointer; }
+.unlock-cancel:hover { color: var(--text); background: var(--bg-subtle); }
+.unlock-dialog button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.unlock-dialog button:disabled { opacity: .65; cursor: wait; }
+.unlock-error { margin: 12px 0 0; color: color-mix(in srgb, var(--danger) 70%, var(--text)); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.unlock-dialog [hidden] { display: none; }
+#unlockMaster .card { padding: 20px; }
+#unlockMaster .form-stack { gap: 16px; }
+
+#backupsSection[data-checkpoint-review='true'] > .section-header { display: none; }
+
+.recovery-operation { width: min(352px, calc(100vw - 32px)); border-radius: var(--radius-md); box-shadow: 0 12px 32px rgba(0, 0, 0, .16); }
+.recovery-operation .operation-header { padding: 18px 18px 0; }
+.recovery-operation h2 { font-size: 17px; margin-bottom: 6px; font-weight: 650; }
+.recovery-operation .operation-body { gap: 12px; padding: 12px 18px 16px; }
+.recovery-operation .operation-summary { gap: 0; padding: 0; border-radius: 0; background: transparent; }
+.recovery-operation .operation-summary > div { grid-template-columns: minmax(85px, .8fr) minmax(0, 1.6fr); gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.recovery-operation .operation-summary > div:last-child { border-bottom: 0; }
+.recovery-operation .operation-removal :is(dt, dd) { color: color-mix(in srgb, var(--danger) 65%, var(--text)); font-weight: 650; }
+.recovery-operation .operation-actions { padding: 12px 18px; grid-template-columns: auto minmax(0, 1fr); }
+.recovery-operation .operation-actions button { min-height: 40px; padding: 8px 12px; box-shadow: none; font-weight: 600; }
+.recovery-operation .operation-actions #operationCancel { background: transparent; border-color: transparent; }
+.recovery-operation p { font-size: 12px; line-height: 1.5; }
+.recovery-operation .operation-summary dd { font-size: 12px; font-weight: 600; }
+.recovery-operation .operation-notice { padding-top: 12px; border-top: 1px solid var(--border); }
+/* Preserve extension context under both custom and native dialogs. */
+#modalBackdrop.unlock-backdrop,
+.recovery-operation::backdrop { background: rgba(9, 12, 18, .42); background-image: none; backdrop-filter: blur(2px); }
+body:has(#unlockSetupModal:not(.hidden), #operationDialog[open]) #managementActivity { visibility: hidden; }
