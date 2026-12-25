@@ -53,7 +53,7 @@ As caixas por secção abaixo representam aceitação integral, não ausência d
 
 Contrato e limites: [RECOVERY_KIT_ACTIVATION.md](RECOVERY_KIT_ACTIVATION.md).
 Issue: [RECOVERY_KIT_ACTIVATION.md](issues/RECOVERY_KIT_ACTIVATION.md).
-Ponto de retoma pedido pelo utilizador: [RETOMA.md](RETOMA.md).
+Ponto de situação: [ROADMAP.md](ROADMAP.md).
 
 - [x] Preparar kit sem mutar o cofre; draft de dois minutos por documento, revisão/head/sessão/vínculo, com limites e limpeza em lock/cancelamento.
 - [x] Exigir código real e prova temporária da raiz/pares privados, mais confirmação explícita de gravação antes de ativar.

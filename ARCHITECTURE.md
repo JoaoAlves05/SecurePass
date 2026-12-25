@@ -277,7 +277,7 @@ master proof; shared `administration2.js` prepares anchored device/kit successor
 Independent session lock subscribers clear drafts and complete durable revocation
 even if another observer fails. No public route/UI invokes the controller yet.
 [Activation boundaries](docs/RECOVERY_KIT_ACTIVATION.md),
-[requested continuation point](docs/RETOMA.md).
+[roadmap](docs/ROADMAP.md).
 
 `sync/authorityDiscovery.js` reads and verifies the complete administrative-v2
 inventory against an independent root and classifies it against local authority.

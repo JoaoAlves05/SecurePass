@@ -623,7 +623,7 @@ writes stay blocked. [Wire and limits](ADMINISTRATIVE_V2_DELIVERY.md).
 
 ## Internal recovery-kit activation controller — 2026-11-09
 
-Recorded at the end of the block (see [RETOMA.md](RETOMA.md)): `npm test`
+Recorded at the end of the block: `npm test`
 **364/364 passed**, `npm run check` 193 modules, recovery-activation Chromium in
 the extension worker with a real browser restart, v2 transaction/delivery
 Chromium, general/virtual-PRF browser, Settings, packaging and whitespace.
