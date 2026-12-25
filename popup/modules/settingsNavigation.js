@@ -4,6 +4,7 @@ const LEGACY_SECTIONS = {
   appearanceSection: 'generalSection',
   dataSection: 'backupsSection',
   recoverySection: 'backupsSection',
+  syncSection: 'advancedSection',
   dangerSection: 'advancedSection'
 };
 

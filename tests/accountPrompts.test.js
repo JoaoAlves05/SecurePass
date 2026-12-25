@@ -160,11 +160,11 @@ test('a post-commit session failure never revives a consumed save request', asyn
 });
 
 test('concurrent UI reads cannot revoke a save between local commit and session activation', async () => {
-  await vault.initializeVault(PASS); await vault.unlockVault(PASS);
+  await vault.initializeVault(PASS); await vault.changeSyncMode(true); await vault.unlockVault(PASS);
   const request = await saveRequest(); const values = await payload(request);
-  const original = chrome.storage.session.set; let started; let release; let paused = false;
+  const original = chrome.storage.sync.set; let started; let release; let paused = false;
   const reached = new Promise(resolve => { started = resolve; }); const gate = new Promise(resolve => { release = resolve; });
-  chrome.storage.session.set = (items, callback) => {
+  chrome.storage.sync.set = (items, callback) => {
     if (!paused) { paused = true; started(); gate.then(() => original(items, callback)); }
     else original(items, callback);
   };
@@ -172,17 +172,18 @@ test('concurrent UI reads cannot revoke a save between local commit and session 
     const saving = requests.completeRequest(values, request.owner); await reached;
     const reading = vaultHandlers.get('LIST_CREDENTIALS')({});
     const status = vaultHandlers.get('VAULT_STATUS')({});
+    const syncStatus = utilHandlers.get('SYNC_STATUS')({});
     await new Promise(resolve => setImmediate(resolve)); release();
-    const [result, view, current] = await Promise.all([saving, reading, status]);
+    const [result, view, current, remote] = await Promise.all([saving, reading, status, syncStatus]);
     assert.equal(result.saved, true); assert.equal(result.unlockRequired, undefined);
-    assert.equal(view.unlocked, true); assert.equal(view.entries.length, 1); assert.equal(current.status.unlocked, true);
-  } finally { release(); chrome.storage.session.set = original; }
+    assert.equal(view.unlocked, true); assert.equal(view.entries.length, 1); assert.equal(current.status.unlocked, true); assert.equal(remote.status.pending, false);
+  } finally { release(); chrome.storage.sync.set = original; }
 });
-test('local erasure can finish while management views concurrently request vault status', async () => {
+test('local erasure can finish while management views concurrently request vault and Sync status', async () => {
   await vault.initializeVault(PASS); await vault.storeCredential(entry());
   const erasing = wipeDevice(undefined, { force: true, confirmation: 'ERASE THIS DEVICE' });
-  const [_, current] = await Promise.all([erasing, vaultHandlers.get('VAULT_STATUS')({})]);
-  assert.equal(current.status.initialized, false);
+  const [_, current, remote] = await Promise.all([erasing, vaultHandlers.get('VAULT_STATUS')({}), utilHandlers.get('SYNC_STATUS')({})]);
+  assert.equal(current.status.initialized, false); assert.equal(remote.status.initialized, false); assert.equal(remote.status.enabled, false);
 });
 
 test('direct key reserves the native window identity before loading auth and refocuses only its original target', async () => {

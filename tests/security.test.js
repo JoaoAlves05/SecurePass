@@ -31,12 +31,35 @@ test('sender origin ignores long paths and queries but rejects unsafe origins', 
   assert.throws(() => senderOrigin({ ...content, url: 'https://bank.example/login', origin: 'https://other.example' }), /mismatched/);
 });
 
-test('SC56: backup/cache/recovery management handlers remain forbidden to content and auth contexts', () => {
+test('SC56: new backup/cache/recovery management handlers remain forbidden to content and auth contexts', () => {
   const content = { id: chrome.runtime.id, url: 'https://example.com/', origin: 'https://example.com', tab: { id: 1 }, frameId: 0, documentId: 'document' };
   const auth = { id: chrome.runtime.id, url: chrome.runtime.getURL('auth/auth.html'), tab: { id: 2 } };
-  for (const type of ['PREVIEW_BACKUP', 'COMMIT_BACKUP', 'RECOVERY_ARCHIVE_STATUS', 'HIBP_CACHE_STATUS', 'HIBP_CLEAR_CACHE', 'WIPE_DEVICE']) {
+  for (const type of ['PREVIEW_BACKUP', 'COMMIT_BACKUP', 'EXPORT_RECOVERY_SNAPSHOT', 'RECOVERY_ARCHIVE_STATUS', 'HIBP_CACHE_STATUS', 'HIBP_CLEAR_CACHE', 'WIPE_DEVICE', 'SYNC_SETUP_CHECK', 'OPEN_CHROME_SYNC_SETTINGS', 'SYNC_PREVIEW', 'SYNC_COMMIT_REVIEW', 'SYNC_DEVICE_TEST_START', 'SYNC_DEVICE_TEST_INSPECT', 'SYNC_DEVICE_TEST_CONFIRM', 'SYNC_DEVICE_TEST_STATUS']) {
     assert.throws(() => authorizeMessage({ type }, content), /Forbidden/);
     assert.throws(() => authorizeMessage({ type }, auth), /Forbidden/);
   }
   assert.equal(authorizeMessage({ type: 'COMMIT_BACKUP' }, { id: chrome.runtime.id, url: chrome.runtime.getURL('popup/popup.html?manage=1') }), 'management');
+});
+
+test('Google account routes are exclusive to management, including selector frames', () => {
+  for (const type of ['GOOGLE_CONNECT', 'GOOGLE_DISCONNECT', 'GOOGLE_INSPECT', 'GOOGLE_CONNECTION_STATUS']) {
+    assert.throws(() => authorizeMessage({ type }, content), /Forbidden/);
+    for (const path of ['auth/auth.html', 'selector/selector.html']) assert.throws(() => authorizeMessage({ type }, { id: chrome.runtime.id, url: chrome.runtime.getURL(path) }), /Forbidden/);
+    assert.equal(authorizeMessage({ type }, { id: chrome.runtime.id, url: chrome.runtime.getURL('popup/popup.html') }), 'management');
+  }
+});
+test('every Drive route, including vault, device, password and kit management, is exclusive to the management page', async () => {
+  const { driveHandlers } = await import('../src/messageHandlers/driveHandlers.js'); const types = [...driveHandlers.keys()].filter(type => type.startsWith('DRIVE_'));
+  assert.ok(types.length >= 24 && types.includes('DRIVE_VAULT_LEAVE') && types.includes('DRIVE_KIT_ACTIVATE'));
+  for (const type of types) {
+    assert.throws(() => authorizeMessage({ type }, content), /Forbidden/, type);
+    for (const path of ['auth/auth.html', 'selector/selector.html']) assert.throws(() => authorizeMessage({ type }, { id: chrome.runtime.id, url: chrome.runtime.getURL(path) }), /Forbidden/, type);
+    assert.equal(authorizeMessage({ type }, { id: chrome.runtime.id, url: chrome.runtime.getURL('popup/popup.html?manage=1') }), 'management', type);
+  }
+});
+test('a pasted recovery code tolerates its label and line breaks and never keeps extra text', async () => {
+  const { kit } = await import('../src/messageHandlers/driveHandlers.js');
+  const code = `SPREC1:${'a'.repeat(8)}-aaaa-aaaa-aaaa-${'a'.repeat(12)}:${'b'.repeat(8)}-bbbb-bbbb-bbbb-${'b'.repeat(12)}:${'c'.repeat(43)}:${'d'.repeat(16)}`;
+  for (const pasted of [code, `  ${code}\n`, `Recovery code\n${code}`, `${code.slice(0, 30)}\n${code.slice(30)}`, `${code.slice(0, 50)} ${code.slice(50)}`, `${code}\r\n`]) assert.equal(kit(pasted), code);
+  assert.equal(kit(`${code}:extra`), code, 'trailing text is dropped, never kept'); assert.equal(kit('not a code'), 'notacode'); assert.notEqual(kit(code.replace('SPREC1', 'SPREC2')), code);
 });

@@ -180,6 +180,14 @@ export function renderEntries() {
   });
 }
 
+export function clearEntryForm() {
+  if (entryForm) entryForm.reset();
+  if (entrySiteInput) entrySiteInput.value = '';
+  if (entryUsernameInput) entryUsernameInput.value = '';
+  if (entryPasswordInput) entryPasswordInput.value = '';
+  if (entryNotesInput) entryNotesInput.value = '';
+}
+
 export function requireUnlockedVault() {
   if (state.vaultUnlocked) {
     resetInactivityTimer();
@@ -228,6 +236,7 @@ export async function refreshVaultEntries() {
     return;
   }
   state.entries = response.entries || [];
+  const warning = document.getElementById('vaultSyncStatus'); warning.hidden = !response.syncPending; warning.textContent = response.syncPending ? `Saved locally. Sync pending: ${response.syncError}` : '';
   renderEntries();
 }
 

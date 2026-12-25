@@ -5,6 +5,7 @@ installChrome();
 const vault = await import('../src/cryptoVault.js');
 const storage = await import('../src/utils/storage.js');
 const crypt = await import('../src/vault/crypto.js');
+const sync = await import('../src/vault/sync.js');
 const settings = await import('../src/settings.js');
 const PASS = 'Fictional master 123!';
 const entry = (id = crypto.randomUUID()) => ({ id, site: 'https://bank.example/login', username: ' a<> user ', password: ' a<>秘密😀 b ', notes: 'two words\nnext line' });
@@ -66,6 +67,38 @@ test('import IDs normalized, duplicates rejected and repeated backups skipped', 
   await assert.rejects(async () => vault.importVaultData({ entries: [entry('same'), entry('same')] }), /Duplicate/);
   assert.equal((await vault.listCredentials()).length, 1);
 });
+test('recovery restores prior encrypted snapshot without deleting current copy', async () => {
+  await vault.initializeVault(PASS); await vault.storeCredential(entry('one')); await vault.deleteCredential('one');
+  await vault.restoreRecovery(0, PASS); assert.equal((await vault.listCredentials()).length, 1);
+  assert.ok((await storage.readRecoveryRecords()).length >= 2);
+});
+test('immutable Sync publication failure preserves previous head', async () => {
+  const { record, bytes } = await crypt.createRecord([], PASS); await sync.publishGeneration(record);
+  const next = await crypt.encryptEntries(record, [entry()], bytes);
+  failWhen((area, payload) => area === 'sync' && Object.keys(payload).some(key => key.startsWith('sp2:head:')));
+  await assert.rejects(sync.publishGeneration(next), /Injected/); failWhen(null);
+  assert.deepEqual((await sync.syncHeads()).map(r => r.revision), [record.revision]);
+});
+test('offline sibling generations remain separate conflict heads', async () => {
+  const { record, bytes } = await crypt.createRecord([], PASS); await sync.publishGeneration(record);
+  const a = await crypt.encryptEntries(record, [entry('A')], bytes); const b = await crypt.encryptEntries(record, [entry('B')], bytes);
+  await Promise.all([sync.publishGeneration(a), sync.publishGeneration(b)]);
+  assert.deepEqual(new Set((await sync.syncHeads()).map(r => r.revision)), new Set([a.revision, b.revision]));
+});
+test('Sync switch invalidates old cache and requires explicit divergence resolution', async () => {
+  await vault.initializeVault(PASS); await vault.storeCredential(entry('local'));
+  const remote = await crypt.createRecord([entry('remote')], 'Different remote master 123!'); await sync.publishGeneration(remote.record);
+  assert.equal((await vault.changeSyncMode(true)).requiresResolution, true);
+  await vault.changeSyncMode(true, 'use-sync', 'Different remote master 123!'); assert.equal((await vault.vaultStatus()).unlocked, false);
+  await vault.unlockVault('Different remote master 123!'); assert.equal((await vault.listCredentials())[0].id, 'remote');
+});
+test('Sync errors after local commit are marked pending and data survives', async () => {
+  await vault.initializeVault(PASS); await vault.changeSyncMode(true); await vault.unlockVault(PASS);
+  failWhen(area => area === 'sync'); await vault.storeCredential(entry('saved-local')); failWhen(null);
+  assert.equal(areas.local.syncStatus.pending, true); await vault.lockVault(); await vault.unlockVault(PASS);
+  assert.equal((await vault.listCredentials())[0].id, 'saved-local'); await vault.retrySync(); assert.equal(areas.local.syncStatus.pending, false);
+});
+test('settings cannot bypass Sync transition', async () => { await assert.rejects(settings.saveSettings({ ...settings.DEFAULT_SETTINGS, useSync: true }), /transition/); });
 test('legacy data migrates with recovery and no password normalization', async () => {
   const salt = crypto.getRandomValues(new Uint8Array(16)); const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await crypt.deriveMasterKey('legacy', salt); const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ entries: [entry('legacy')] })));
@@ -73,6 +106,39 @@ test('legacy data migrates with recovery and no password normalization', async (
   await storage.writeLocalVaultRecordRaw(legacy, null); await vault.unlockVault('legacy');
   assert.equal((await storage.readLocalVaultRecordRaw()).version, 2); assert.deepEqual((await storage.readRecoveryRecords())[0], legacy);
   assert.equal((await vault.listCredentials())[0].password, entry().password);
+});
+
+test('Sync compaction retains heads and does not erase an in-flight generation', async () => {
+  await vault.initializeVault(PASS); await vault.changeSyncMode(true); await vault.unlockVault(PASS);
+  await vault.storeCredential(entry('one'));
+  areas.sync['sp2:upload-in-progress:0'] = 'unpublished';
+  const before = (await sync.syncHeads()).map(r => r.revision);
+  await vault.compactSync();
+  assert.deepEqual((await sync.syncHeads()).map(r => r.revision), before);
+  assert.equal(areas.sync['sp2:upload-in-progress:0'], 'unpublished');
+});
+test('Sync can be disabled when a remote generation is incomplete', async () => {
+  await vault.initializeVault(PASS); await vault.changeSyncMode(true);
+  const key = Object.keys(areas.sync).find(k => /^sp2:[^:]+:0$/.test(k)); delete areas.sync[key];
+  await assert.rejects(sync.syncHeads(), /incomplete/);
+  await vault.changeSyncMode(false); assert.equal((await settings.loadSettings()).useSync, false);
+});
+test('merging remote conflicts preserves both distinct versions of the same ID', async () => {
+  await vault.initializeVault(PASS); await vault.storeCredential({ ...entry('same'), password: 'local-value' });
+  const remote = await crypt.createRecord([{ ...entry('same'), site: 'https://bank.example', password: 'remote-value' }], 'Remote fictional master 123!');
+  await sync.publishGeneration(remote.record);
+  await vault.resolveSyncGeneration(remote.record.revision, 'Remote fictional master 123!', true);
+  await vault.unlockVault(PASS);
+  const entries = await vault.listCredentials(); assert.equal(entries.length, 2); assert.equal(new Set(entries.map(e => e.id)).size, 2);
+  assert.deepEqual(new Set(entries.map(e => e.password)), new Set(['local-value', 'remote-value']));
+});
+
+test('a fresh profile can select and unlock the first remote Sync vault', async () => {
+  const remote = await crypt.createRecord([{ ...entry('remote-first'), site: 'https://bank.example' }], PASS); await sync.publishGeneration(remote.record);
+  assert.equal(await storage.readLocalVaultRecordRaw(), null);
+  await assert.rejects(vault.changeSyncMode(true), /master password/);
+  assert.equal((await vault.changeSyncMode(true, 'use-sync', PASS)).requiresResolution, false);
+  await vault.unlockVault(PASS); assert.equal((await vault.listCredentials())[0].id, 'remote-first');
 });
 
 test('a transaction abort after a put never publishes a successful mutation', async () => {
@@ -88,4 +154,17 @@ test('a transaction abort after a put never publishes a successful mutation', as
   finally { IDBObjectStore.prototype.put = original; }
   assert.equal((await vault.listCredentials()).length, 0);
   await vault.lockVault(); await vault.unlockVault(PASS); assert.equal((await vault.listCredentials()).length, 0);
+});
+
+test('compaction follows transitive ancestry without resurrecting old heads', async () => {
+  const { record, bytes } = await crypt.createRecord([], PASS);
+  await storage.writeLocalVaultRecordRaw(record, null); await sync.publishGeneration(record);
+  const middle = await crypt.encryptEntries(record, [], bytes); await sync.publishGeneration(middle);
+  // A bounded history can carry only the immediate parent. The published parent retains its ancestry.
+  const head = await crypt.encryptEntries(middle, [], bytes, [middle.revision]); await sync.publishGeneration(head);
+  await storage.writeLocalVaultRecordRaw(head, record.revision);
+  await settings.saveSettings({ ...settings.DEFAULT_SETTINGS, useSync: true }, { allowSyncChange: true });
+  await vault.compactSync();
+  assert.deepEqual((await sync.syncHeads()).map(r => r.revision), [head.revision]);
+  assert.equal(areas.sync[`sp2:head:${record.revision}`], undefined);
 });

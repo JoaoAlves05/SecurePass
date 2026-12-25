@@ -46,6 +46,7 @@
 
     <main class="content-area">
       <section id="saveCandidates" aria-label="Pending save suggestions"></section>
+      <p id="vaultSyncStatus" role="status" hidden></p>
       <section id="view-tester" class="view active" role="tabpanel" aria-labelledby="tab-tester">
         <div class="panel">
           <div class="hero-section">
@@ -462,15 +463,123 @@
               <div id="backupEmptyState" class="settings-empty-state" hidden><p>No vault yet. Create one here, or import a backup below.</p><button id="createLocalVault" class="secondary compact-btn" type="button">Create local vault</button></div>
               <div class="card">
                 <button id="exportVault" disabled class="settings-action" type="button"><span class="settings-action-copy"><span class="settings-action-title">Export backup</span><span class="settings-action-description">Download an encrypted copy with a separate backup password.</span></span><span class="settings-action-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span></button>
-                <button id="importVaultBtn" class="settings-action" type="button"><span class="settings-action-copy"><span class="settings-action-title">Import backup</span><span class="settings-action-description">Review a file and add its entries to this vault.</span></span><span class="settings-action-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span></button>
+                <button id="importVaultBtn" class="settings-action" type="button"><span class="settings-action-copy"><span class="settings-action-title">Import backup</span><span class="settings-action-description">Review a file and restore or combine its entries.</span></span><span class="settings-action-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span></button>
                 <input id="importVaultFile" type="file" accept=".json" class="hidden" />
               </div>
-              <div class="settings-group-heading checkpoint-section-heading"><div><h4>Recovery checkpoints</h4><p class="row-sub">Restore a previous state of the vault. Your master password stays the same.</p></div><button id="clearCheckpointHistory" type="button" class="settings-text-action" hidden>Clear history</button></div>
-              <p id="recoveryStatus" class="settings-status" role="status" aria-live="polite">Checking saved checkpoints…</p>
-              <div id="snapshotList" class="snapshot-list" aria-label="Recovery checkpoints"></div>
+              <div class="settings-group-heading checkpoint-section-heading"><div><h4>Recovery checkpoints</h4><p class="row-sub">Recover an entry or restore a previous state. Your master password stays the same.</p></div><button id="clearCheckpointHistory" type="button" class="settings-text-action" hidden>Clear history</button></div>
+              <p id="recoveryStatus" class="settings-status" role="status" aria-live="polite">Checking saved versions…</p>
+              <button id="exportRecoveryBatch" type="button" class="settings-text-action">Export saved versions</button>
+              <div id="snapshotList" class="snapshot-list" aria-label="Recovery checkpoints and archived copies"></div>
+              <section id="checkpointReview" class="checkpoint-review" aria-labelledby="checkpointReviewTitle" hidden>
+                <button id="checkpointReviewBack" type="button" class="settings-text-action checkpoint-review-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>Back to checkpoints</button>
+                <header class="checkpoint-review-header"><h4 id="checkpointReviewTitle" tabindex="-1">Checkpoint</h4><p id="checkpointReviewDate" class="row-sub"></p></header>
+                <p id="checkpointReviewSummary" class="checkpoint-review-summary"></p>
+                <div id="checkpointReviewWarning" class="checkpoint-review-warning" role="alert" hidden><p id="checkpointReviewWarningText"></p><button id="checkpointReviewRefresh" type="button" class="secondary compact-btn">Refresh comparison</button></div>
+                <div class="checkpoint-review-filters">
+                  <label class="checkpoint-search" for="checkpointReviewSearch"><span class="visually-hidden">Search entries</span><input id="checkpointReviewSearch" type="search" placeholder="Search website or username" autocomplete="off" maxlength="255" /></label>
+                  <label id="checkpointMatchingLabel" class="checkpoint-matching" for="checkpointShowMatching"><input id="checkpointShowMatching" type="checkbox" />Show matching entries <span id="checkpointMatchingCount"></span></label>
+                </div>
+                <p id="checkpointReviewEmpty" class="row-sub" role="status" hidden></p>
+                <div id="checkpointReviewEntries" class="checkpoint-review-entries" aria-label="Entries compared with your current vault"></div>
+                <button id="checkpointReviewMore" type="button" class="secondary compact-btn checkpoint-review-more" hidden>Show more entries</button>
+                <section class="checkpoint-review-full" aria-labelledby="checkpointReviewFullTitle"><h5 id="checkpointReviewFullTitle">Restore the whole checkpoint</h5><p class="row-sub">Replace all current entries with this saved state. Entries added since this checkpoint will be removed. Your master password and biometric setup stay the same.</p><button id="checkpointReviewFullRestore" type="button" class="secondary compact-btn">Review full restore</button><p id="checkpointReviewFullHelp" class="row-sub" hidden>This checkpoint already matches your vault.</p></section>
+              </section>
             </section>
             <section id="advancedSection" class="settings-section" aria-labelledby="advancedHeading" hidden>
               <div class="section-header"><h3 id="advancedHeading" tabindex="-1">Advanced</h3></div>
+              <div class="settings-group-heading"><h4>Google Drive</h4><p id="driveAvailability" class="row-sub">Check your Google connection. Vault synchronization is not available yet.</p></div>
+              <div class="card legacy-card">
+                <p id="googleConnectionStatus" class="settings-status" role="status" aria-live="polite">Checking Google configuration…</p>
+                <p id="googleConnectionResult" class="settings-info" role="status" hidden></p>
+                <div class="management-button-row">
+                  <button id="connectGoogle" class="secondary compact-btn" type="button" disabled>Connect Google account</button>
+                  <button id="inspectGoogle" class="secondary compact-btn" type="button" hidden>Check app folder</button>
+                  <button id="disconnectGoogle" class="secondary compact-btn" type="button" hidden>Disconnect</button>
+                </div>
+                <section id="driveVault" class="drive-vault" aria-labelledby="driveVaultTitle" hidden>
+                  <h5 id="driveVaultTitle" tabindex="-1">Vault on Google Drive</h5>
+                  <p id="driveVaultStatus" class="settings-status" role="status" aria-live="polite"></p>
+                  <p id="driveVaultNotice" class="drive-vault-notice" role="alert" tabindex="-1" hidden></p>
+                  <button id="driveResume" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Resume syncing</span><span class="settings-action-description">Send changes saved on this device while syncing was paused.</span></span></button>
+                  <button id="driveCreate" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Set up this vault</span><span class="settings-action-description">Keep an encrypted copy of this device’s vault in Google Drive.</span></span></button>
+                  <button id="driveJoin" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Connect an existing vault</span><span class="settings-action-description">Open a vault that another device already keeps in Google Drive.</span></span></button>
+                  <div id="driveDevicesGroup" class="drive-devices" hidden>
+                    <h6 id="driveDevicesTitle">Devices</h6>
+                    <ul id="driveDevices" aria-labelledby="driveDevicesTitle"></ul>
+                    <p class="settings-info">Security code <span id="driveSecurityCode" class="drive-security-code"></span></p>
+                  </div>
+                  <button id="driveKit" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Create a recovery kit</span><span class="settings-action-description">Get a code that opens this vault if you forget the master password.</span></span></button>
+                  <button id="drivePassword" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Change master password everywhere</span><span class="settings-action-description">Replace the password and encryption keys for every device.</span></span></button>
+                  <button id="driveForgot" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Use a recovery kit</span><span class="settings-action-description">Set a new master password with the code you saved.</span></span></button>
+                  <details id="driveMore" class="drive-more" hidden><summary>More options</summary>
+                  <button id="driveCheck" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Check for changes</span><span class="settings-action-description">Look for new versions and device changes from your other devices.</span></span></button>
+                  <button id="driveKitDisable" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Turn off the recovery kit</span><span class="settings-action-description">The code you saved will stop opening this vault.</span></span></button>
+                  <button id="driveLeave" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Move to another Google account</span><span class="settings-action-description">Leave this vault here and start a new one from this device in another account.</span></span></button>
+                  <button id="drivePause" class="settings-action" type="button" hidden><span class="settings-action-copy"><span class="settings-action-title">Pause syncing</span><span class="settings-action-description">Keep using this vault here without sending changes.</span></span></button>
+                  </details>
+                </section>
+                <div id="driveMergeTools" hidden>
+                  <button id="inspectDriveCopies" class="secondary" type="button">Review Drive copies</button>
+                  <section id="driveReviewPanel" class="drive-review-panel" aria-labelledby="driveReviewTitle" hidden>
+                    <h5 id="driveReviewTitle" tabindex="-1">Review Drive changes</h5>
+                    <p id="driveReviewMessage" class="settings-info" role="status" aria-live="polite"></p>
+                    <div id="driveCopySelection" class="drive-copy-selection" hidden>
+                      <label for="driveCopies">Verified copy</label>
+                      <select id="driveCopies"></select>
+                      <button id="compareDriveCopy" class="secondary" type="button">Compare selected copy</button>
+                    </div>
+                    <form id="driveReviewForm" hidden>
+                      <p id="driveReviewSummary" class="settings-info"></p>
+                      <div id="driveConflictTools" class="drive-conflict-tools" hidden>
+                        <label for="driveConflictSearch">Find a conflict</label>
+                        <input id="driveConflictSearch" type="search" placeholder="Search site or username" maxlength="255" />
+                        <label for="driveBulkChoice">Choose for matching unresolved conflicts</label>
+                        <select id="driveBulkChoice"><option value="">Choose a policy…</option><option value="both">Keep both where two versions exist</option><option value="local">Use this device, including its deletions</option><option value="remote">Use Drive, including its deletions</option></select>
+                        <button id="driveBulkApply" class="secondary" type="button" disabled>Apply choice</button>
+                        <div class="drive-conflict-navigation"><button id="driveConflictPrevious" class="secondary" type="button">Previous</button><p id="driveConflictRange" class="settings-info" role="status"></p><button id="driveConflictNext" class="secondary" type="button">Next</button></div>
+                      </div>
+                      <div id="driveConflicts"></div>
+                      <p class="settings-info">Saving combines these versions on this device and queues the result for Google Drive.</p>
+                      <button id="commitDriveReview" class="primary" type="submit">Save combined vault</button>
+                    </form>
+                    <button id="cancelDriveReview" class="secondary" type="button">Cancel review</button>
+                  </section>
+                </div>
+              </div>
+              <div id="chromeSyncHeading" class="settings-group-heading"><h4>Chrome Sync</h4><p id="chromeSyncIntro" class="row-sub">Make encrypted vault copies available through Chrome. Restoring or combining copies on another device is manual.</p></div>
+              <div id="chromeSyncCard" class="card legacy-card">
+                <p id="syncStatus" class="settings-status" role="status" aria-live="polite">Checking automatic sending…</p>
+                <button id="configureSync" class="settings-action" type="button"><span class="settings-action-copy"><span class="settings-action-title">Configure Chrome Sync</span><span class="settings-action-description">Prepare Chrome, check existing copies and space, then choose whether to send changes automatically.</span></span></button>
+                <section id="syncSetupPanel" class="sync-setup" aria-labelledby="syncSetupTitle" hidden>
+                  <h5 id="syncSetupTitle" tabindex="-1">Prepare Chrome</h5>
+                  <div id="syncSetupPreparation">
+                    <p class="row-sub">Use the same Google account and the same SecurePass extension on your devices. In Chrome settings, allow extension data to sync. SecurePass cannot change or fully verify these browser settings.</p>
+                    <p class="row-sub">Your vault stays encrypted. Unlock is requested before inspecting its contents. This setup check does not send vault data.</p>
+                    <button id="openChromeSyncSettings" class="secondary compact-btn" type="button">Open Chrome settings</button>
+                  </div>
+                  <p id="syncSetupSummary" class="row-sub" role="status" hidden></p>
+                  <div class="management-button-row"><button id="checkSyncSetup" class="primary compact-btn" type="button">Check copies and space</button><button id="enableSyncSending" class="primary compact-btn" type="button" hidden>Enable automatic sending</button><button id="cancelSyncSetup" class="secondary compact-btn" type="button">Cancel setup</button></div>
+                </section>
+                <label id="syncSendingControl" class="card-row clickable" for="syncToggle" hidden><span class="row-info"><span class="row-label">Send changes automatically</span><span class="row-sub">Uses Chrome’s sync storage. Delivery to another device is confirmed separately.</span></span><span class="toggle-switch"><input id="syncToggle" type="checkbox"><span class="slider"></span></span></label>
+                <button id="refreshSync" class="settings-action" type="button"><span class="settings-action-copy"><span class="settings-action-title">Find existing Chrome Sync copies</span><span class="settings-action-description">Check available copies without enabling automatic sending or changing your vault.</span></span><span class="settings-action-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span></button>
+                <div id="remoteVersionReview" class="remote-review" hidden>
+                  <label class="sync-version-field" for="syncVersions">Existing version<select id="syncVersions" disabled></select></label>
+                  <div class="management-button-row"><button id="downloadSync" class="secondary compact-btn" type="button" disabled>Restore on this device</button><button id="mergeSync" class="secondary compact-btn" type="button" disabled>Combine with local vault</button></div>
+                  <p class="settings-info">Restoring turns Sync off and keeps remote copies. Combining keeps the local master password.</p>
+                </div>
+                <p id="syncDiscoveryStatus" class="settings-info" role="status" hidden></p>
+                <p id="syncCapacity" class="settings-info"></p>
+                <button id="showSyncDeviceTest" class="settings-action" type="button" aria-expanded="false" aria-controls="syncDeviceTestPanel"><span class="settings-action-copy"><span class="settings-action-title">Test between devices</span><span class="settings-action-description">Confirm a test exchange with another SecurePass installation.</span></span></button>
+                <section id="syncDeviceTestPanel" class="sync-setup" aria-labelledby="syncDeviceTestTitle" hidden>
+                  <h5 id="syncDeviceTestTitle" tabindex="-1">Exchange a test code</h5>
+                  <p class="row-sub">Start here, then choose Receive test in SecurePass on your other device. Compare the codes before confirming. The test exchanges temporary identifiers, never passwords.</p>
+                  <div class="management-button-row"><button id="startSyncDeviceTest" class="secondary compact-btn" type="button">Start test here</button><button id="receiveSyncDeviceTest" class="secondary compact-btn" type="button">Receive test</button><button id="checkSyncDeviceTest" class="secondary compact-btn" type="button">Check confirmation</button></div>
+                  <p id="syncDeviceTestStatus" class="settings-info" role="status" aria-live="polite">No test started.</p>
+                </section>
+                <p id="syncReceiptStatus" class="settings-info" role="status" hidden></p>
+                <div id="syncMaintenance" class="management-button-row" hidden><button id="retrySync" class="secondary compact-btn" type="button" disabled hidden>Retry pending upload</button><button id="compactSync" class="secondary compact-btn" type="button" disabled hidden>Clean old remote history</button></div>
+                <button id="clearSyncArchive" disabled hidden class="settings-action" type="button"><span class="settings-action-copy"><span class="settings-action-title">Clear archived Sync copies</span><span class="settings-action-description">Delete the extra local conflict archive. Other versions are kept.</span></span><span class="settings-action-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span></button>
+              </div>
               <div class="settings-group-heading"><h4>Breach-check cache</h4><p class="row-sub">Downloaded hash ranges speed up repeated breach checks. Clearing them does not change your vault.</p></div>
               <div class="card"><div class="card-row cache-row"><span id="hibpCacheUsage" class="row-sub" role="status">Checking cache…</span><button id="clearHibpCache" class="secondary compact-btn" type="button" disabled>Clear cache</button></div></div>
               <div class="settings-group-heading"><h4>Delete data</h4><p class="row-sub">Review the scope of each action before confirming.</p></div>

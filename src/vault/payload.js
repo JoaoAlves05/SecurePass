@@ -66,3 +66,28 @@ export function advancePayload(previous, entries, nextRevision, { allowRestore =
   }
   return createPayload(entries, { tombstones: [...tombstones.values()], provenance });
 }
+
+export function combinePayloadHistory(snapshots, result, nextRevision) {
+  if (!revision(nextRevision)) throw new Error('Invalid merged revision.');
+  const [base, local, remote] = snapshots.map(value => validatePayload(value));
+  const live = new Set(result.entries.map(entry => entry.id));
+  const deletions = new Map();
+  for (const item of [...base.tombstones, ...local.tombstones, ...remote.tombstones]) {
+    if (!deletions.has(item.id)) deletions.set(item.id, new Set());
+    deletions.get(item.id).add(item.revision);
+  }
+  for (const id of result.deletedIds) if (!deletions.has(id)) deletions.set(id, new Set([nextRevision]));
+  const provenance = [...base.provenance, ...local.provenance, ...remote.provenance, ...result.provenance];
+  const restored = new Set(provenance.filter(item => item.deletedIn).map(item => JSON.stringify([item.id, item.deletedIn])));
+  const tombstones = [];
+  for (const [id, revisions] of deletions) {
+    if (live.has(id)) {
+      for (const deletedIn of revisions) {
+        const key = JSON.stringify([id, deletedIn]);
+        if (!restored.has(key)) { provenance.push({ id, deletedIn, restoredIn: nextRevision }); restored.add(key); }
+      }
+    } else tombstones.push({ id, revision: revisions.size === 1 ? [...revisions][0] : nextRevision });
+  }
+  const unique = new Map(provenance.map(item => [JSON.stringify(item), item]));
+  return createPayload(result.entries, { tombstones, provenance: [...unique.values()] });
+}

@@ -3,9 +3,11 @@ import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, writeLo
 import { validateEntry, validateImportData, validateMaster, MAX_ENTRIES, MAX_VAULT_BYTES } from './validation.js';
 import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, protectCheckpoint, validateRecord, isNewerFormat } from './vault/crypto.js';
 import { withVaultOperation as operation } from './vault/queue.js';
-import { loadRecord, commitRecord, assertCurrent } from './vault/repository.js';
+import { loadRecord, commitRecord, assertCurrent, getSyncStatus as readSyncStatus } from './vault/repository.js';
 import * as session from './vault/session.js';
+import { loadSettings } from './settings.js';
 import { commitLocalRecovery } from './vault/recovery.js';
+import { readAdministration } from './sync/administrationStore.js';
 import { issueMasterAuthorization, consumeMasterAuthorization } from './vault/masterAuthorization.js';
 
 
@@ -13,10 +15,12 @@ export const lockVault = session.revokeSession;
 export const onVaultLock = session.observeLock;
 export const vaultGeneration = session.generation;
 export const assertVaultGeneration = session.assertGeneration;
+export { getSyncStatus, changeSyncMode, resolveSyncGeneration, retrySync, compactSync, clearSyncArchive } from './vault/syncService.js';
 
 export async function vaultStatus() {
   const record = await readLocalVaultRecordRaw();
-  return { initialized: Boolean(record), unsupported: isNewerFormat(record), unlocked: record && !isNewerFormat(record) ? await session.sessionStatus(record) : false, revision: record?.revision };
+  const sync = await readSyncStatus({ localOnly: true });
+  return { initialized: Boolean(record), unsupported: isNewerFormat(record), unlocked: record && !isNewerFormat(record) ? await session.sessionStatus(record) : false, revision: record?.revision, syncPending: Boolean((await loadSettings()).useSync && sync?.pending), syncError: sync?.error };
 }
 
 export function initializeVault(passphrase) {
@@ -132,6 +136,9 @@ export function clearVaultEntries(passphrase, expectedRevision) {
   });
 }
 
+export function overwriteVaultEntries(entries) {
+  return operation(epoch => mutate(() => validateImportData({ entries }).entries, epoch));
+}
 
 export function importVaultData(data, _passphrase, strategy = 'skip') {
   const incoming = validateImportData(data).entries;
@@ -184,11 +191,13 @@ export function changeMasterPasswordAuthorized(authorization, newPassphrase, own
 }
 
 async function rotateMasterPassword(state, newPassphrase, epoch) {
+  // A local-only change would detach this vault from its signed key authority.
+  if (state.record.version === 3 && (await readAdministration(state.record.vaultId)).authority) throw new Error('This vault is managed across devices. Change its password from device management. No password was changed.');
   const history = await readRecoveryRecords();
   const contents = [];
   for (const checkpoint of history) {
     try { contents.push(await decryptPayloadWithKey(checkpoint, state.bytes)); }
-    catch { throw new Error('An older checkpoint needs its previous password or is damaged. Remove it in Backups & recovery before changing your master password. No password was changed.'); }
+    catch { throw new Error('An older checkpoint needs its previous password or is damaged. Review it in Backups & recovery before changing your master password. No password was changed.'); }
   }
   const historyState = await decryptPayloadWithKey(state.record, state.bytes);
   const rotated = await createRecord(state.entries, newPassphrase, { version: state.record.version, vaultId: state.record.vaultId, parents: state.record.version === 3 ? [state.record.revision] : [state.record.revision, ...state.record.parents], history: historyState });
@@ -212,5 +221,27 @@ export function unlockWithBiometricKey(bytes, vaultId, keyEpoch, expectedEpoch, 
     const authorization = authorizationOwner ? await issueMasterAuthorization(record, authorizationOwner) : {};
     session.assertGeneration(epoch);
     return authorization;
+  });
+}
+
+export async function recoveryStatus() {
+  return Promise.all((await readRecoveryRecords()).map(async (record, index) => ({ index, id: await snapshotId(record), revision: record.revision, updatedAt: record.updatedAt, legacy: !record.version })));
+}
+
+export function restoreRecovery(identity, passphrase, expectedRevision) {
+  return operation(async epoch => {
+    const records = await readRecoveryRecords();
+    // Numeric legacy callers remain supported; the UI exclusively uses stable IDs.
+    const record = Number.isInteger(identity) ? records[identity] : (await Promise.all(records.map(async record => ({ record, id: await snapshotId(record) })))).find(item => item.id === identity)?.record;
+    if (!record) throw new Error('Recovery snapshot not found. Refresh and select again.');
+    const recovered = await decryptRecord(record, validateMaster(passphrase));
+    const current = await readLocalVaultRecordRaw();
+    if (expectedRevision !== undefined && recordRevision(current) !== expectedRevision) throw new Error('Vault changed. Review the restore again.');
+    const active = current ? await session.current(current) : null;
+    if (active && !session.hasRecentAuthentication(active)) throw new Error('Confirm your identity again before restoring the whole vault.');
+    const next = active
+      ? { record: await encryptEntries(active.record, recovered.entries, active.bytes, undefined, { allowRestore: true }), bytes: active.bytes }
+      : await createRecord(recovered.entries, passphrase, { vaultId: record.vaultId, history: recovered });
+    await commitLocalRecovery(next, recovered.entries, current, epoch);
   });
 }

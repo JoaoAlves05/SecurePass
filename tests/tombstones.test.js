@@ -7,6 +7,9 @@ const crypt = await import('../src/vault/crypto.js');
 const { createPayload, validatePayload, advancePayload, MAX_HISTORY_ITEMS } = await import('../src/vault/payload.js');
 const { validateImportData, MAX_VAULT_BYTES } = await import('../src/validation.js');
 const { readLocalVaultRecordRaw, readRecoveryRecords, writeLocalVaultRecordRaw } = await import('../src/utils/storage.js');
+const { fixture } = await import('./helpers/signedHistory.js');
+const { planAuthenticatedMerge } = await import('../src/vault/authenticatedMerge.js');
+const { resolveThreeWayPayload } = await import('../src/vault/threeWayMerge.js');
 const PASS = 'Fictional history preservation master 123!';
 const NEXT = 'Fictional replacement history master 456!';
 const entry = id => ({ id, site: 'https://example.com', username: id, password: 'fictional password', notes: '', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' });
@@ -83,6 +86,24 @@ test('history validation rejects collisions, missing identities, unknown schema,
   const history = Array.from({ length: Math.ceil(spare / 60) + 1 }, (_, i) => ({ id: `deleted-${i}`, revision: 'x'.repeat(64) }));
   assert.throws(() => createPayload(large, { tombstones: history }), /including deletion history/);
   assert.deepEqual(advancePayload(payload, [], 'deleted').tombstones, [{ id: 'a', revision: 'deleted' }]);
+});
+test('a signed tombstone prevents a stale entry from becoming a new credential against an empty base', async () => {
+  const f = await fixture();
+  const key = await crypto.subtle.importKey('raw', f.bytes, 'AES-GCM', false, ['encrypt']);
+  const base = { ...f.root, revision: 'empty-base', parents: [] };
+  const left = { ...base, revision: 'deleted-head', parents: [base.revision] };
+  const right = { ...base, revision: 'stale-head', parents: [base.revision] };
+  for (const [record, payload] of [[base, createPayload([])], [left, createPayload([], { tombstones: [{ id: 'a', revision: 'observed-deletion' }] })], [right, createPayload([entry('a')])]]) {
+    record.data = await crypt.seal(payload, key, JSON.stringify({ version: 2, vaultId: record.vaultId, revision: record.revision, parents: record.parents, keyEpoch: record.keyEpoch }));
+  }
+  const packets = await Promise.all([base, left, right].map(f.packet));
+  const plan = await planAuthenticatedMerge({ ...f.options, packets, local: left.revision, remote: right.revision });
+  assert.deepEqual(plan.conflicts, [{ id: 'a', type: 'delete-edit' }]);
+  await assert.rejects(resolveThreeWayPayload(plan, {}, plan.identity, 'merged'), /every conflict/);
+  const removed = await resolveThreeWayPayload(plan, { a: 'local' }, plan.identity, 'merged');
+  assert.deepEqual(removed.tombstones, [{ id: 'a', revision: 'observed-deletion' }]);
+  const restored = await resolveThreeWayPayload(plan, { a: 'remote' }, plan.identity, 'merged');
+  assert.deepEqual(restored.provenance, [{ id: 'a', deletedIn: 'observed-deletion', restoredIn: 'merged' }]);
 });
 test('deletion-history overflow aborts the live mutation without truncation or checkpoint changes', async () => {
   const tombstones = Array.from({ length: MAX_HISTORY_ITEMS }, (_, i) => ({ id: `deleted-${i}`, revision: 'deleted' }));

@@ -67,6 +67,23 @@ export function checkpointStatus() {
   });
 }
 
+export function unlockCheckpoint(id, passphrase, expectedRevision) {
+  validateMaster(passphrase);
+  return withVaultOperation(async epoch => {
+    const active = await activeVault();
+    if (active.record.revision !== expectedRevision) throw new Error('Vault changed. Review the checkpoints again.');
+    const history = await readRecoveryRecords();
+    const record = await findCheckpoint(id);
+    const opened = await decryptRecord(record, passphrase);
+    const protectedRecord = await protectCheckpoint(record, opened.entries, active.record, active.bytes, opened);
+    const next = [];
+    for (const item of history) next.push(await snapshotId(item) === id ? protectedRecord : item);
+    session.assertGeneration(epoch);
+    await writeLocalVaultRecordRaw(active.record, active.record.revision, { historyOnly: true, recoveryRecords: next, expectedRecoveryRecords: history });
+    return { id: await snapshotId(protectedRecord) };
+  });
+}
+
 export function previewCheckpoint(id, mode, owner) {
   if (!['entry', 'vault'].includes(mode)) throw new Error('Choose a recovery action.');
   return withVaultOperation(async epoch => {

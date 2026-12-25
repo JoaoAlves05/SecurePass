@@ -11,7 +11,7 @@ export function installChrome() {
   // exercising rollback/expiry override Date.now explicitly and still cover it.
   const timeOrigin = Date.now(); const monotonicOrigin = performance.now();
   Date.now = () => timeOrigin + Math.floor(performance.now() - monotonicOrigin);
-  globalThis.crypto = webcrypto;
+  Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
   globalThis.indexedDB = new IDBFactory();
   const area = name => ({
     setAccessLevel: async () => {},

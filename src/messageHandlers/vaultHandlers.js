@@ -1,12 +1,14 @@
 import * as vault from '../cryptoVault.js';
 import { createVaultBackup, validateMaster, validateBackupPassword, validateString, validateEntry, validateImportData } from '../validation.js';
 import { decryptBackupPayload, encryptBackupPayload, isEncryptedBackupEnvelope } from '../backupCrypto.js';
-import { wipeDevice } from '../vault/recovery.js';
+import { restoreExternalRecord, wipeDevice } from '../vault/recovery.js';
+import { readRecoveryRecords, getStorage, snapshotId } from '../utils/storage.js';
 
 import { previewBackup, commitBackup } from '../vault/backupService.js';
+import { recoveryExportInventory, exportRecoverySnapshot } from '../vault/recoveryExport.js';
 import { masterAuthorizationOwner, cancelMasterAuthorization } from '../vault/masterAuthorization.js';
 import { withVaultLock } from '../vault/queue.js';
-import { checkpointStatus, previewCheckpoint, recoverCheckpoint, removeCheckpoints, clearCheckpointPreviews } from '../vault/checkpoints.js';
+import { checkpointStatus, unlockCheckpoint, previewCheckpoint, recoverCheckpoint, removeCheckpoints, clearCheckpointPreviews } from '../vault/checkpoints.js';
 
 export const vaultHandlers = new Map([
   ['VAULT_STATUS', async () => withVaultLock(async () => ({ status: await vault.vaultStatus() }))],
@@ -41,12 +43,28 @@ export const vaultHandlers = new Map([
   }],
   ['PREVIEW_BACKUP', async m => previewBackup(m.data, m.backupPassword, m.strategy)],
   ['COMMIT_BACKUP', commitBackup],
+  ['PREVIEW_RECOVERY_EXPORT', recoveryExportInventory],
+  ['EXPORT_RECOVERY_SNAPSHOT', exportRecoverySnapshot],
+  ['IMPORT_VAULT', async m => {
+    const state = await vault.requireVault();
+    let source = m.data;
+    if (isEncryptedBackupEnvelope(source)) source = await decryptBackupPayload(source, validateMaster(m.backupPassword));
+    const clean = validateImportData(source);
+    vault.assertVaultGeneration(state.epoch);
+    if (m.preview) return { count: clean.entries.length };
+    return { count: await vault.importVaultData(clean, undefined, m.strategy || 'skip') };
+  }],
   ['CLEAR_VAULT_ENTRIES', async m => {
     await vault.clearVaultEntries(m.passphrase, m.expectedRevision);
     return {};
   }],
   ['WIPE_DEVICE', async m => { await wipeDevice(m.passphrase, { force: m.force === true, confirmation: m.confirmation }); return {}; }],
-  ['RECOVERY_ARCHIVE_STATUS', async () => ({ snapshots: await checkpointStatus() })],
+  ['IMPORT_RECOVERY', async m => { await restoreExternalRecord(m.record, m.passphrase, m.expectedRevision); return {}; }],
+  ['RECOVERY_ARCHIVE_STATUS', async () => {
+    const local = await checkpointStatus(); const archive = (await getStorage('local', 'syncRecovery')).syncRecovery || [];
+    return { snapshots: [...local, ...await Promise.all(archive.map(async record => ({ id: await snapshotId(record), revision: record.revision, updatedAt: record.updatedAt, source: 'Archived Sync' })))] };
+  }],
+  ['UNLOCK_CHECKPOINT', async m => unlockCheckpoint(validateString(m.id, 80, 'checkpoint', true), validateMaster(m.passphrase), m.expectedRevision)],
   ['PREVIEW_CHECKPOINT', async (m, s) => previewCheckpoint(validateString(m.id, 80, 'checkpoint', true), m.mode, masterAuthorizationOwner(m, s))],
   ['RECOVER_CHECKPOINT', async (m, s) => recoverCheckpoint(m.token, m.entryId, masterAuthorizationOwner(m, s))],
   ['REMOVE_CHECKPOINTS', async m => { await removeCheckpoints(validateMaster(m.passphrase), m.expectedRevision, m.id === undefined ? undefined : validateString(m.id, 80, 'checkpoint', true)); return {}; }],
@@ -55,4 +73,7 @@ export const vaultHandlers = new Map([
     await withVaultLock(() => clearCheckpointPreviews(owner, validateString(m.token, 64, 'preview', true)));
     return {};
   }],
+  ['RECOVERY_STATUS', async () => ({ snapshots: await vault.recoveryStatus() })],
+  ['RESTORE_RECOVERY', async m => { await vault.restoreRecovery(m.id ?? m.index, m.passphrase, m.expectedRevision); return {}; }],
+  ['EXPORT_RECOVERY', async () => ({ data: { kind: 'securepass-encrypted-recovery', version: 1, snapshots: await readRecoveryRecords(), sync: (await getStorage('local', 'syncRecovery')).syncRecovery || [] } })]
 ]);

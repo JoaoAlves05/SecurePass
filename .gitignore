@@ -1,20 +1,23 @@
-# Environment variables
+# Variáveis de ambiente
 .env
 .env.*
 !.env.example
 
-# Editors
+# IDEs e editores
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# Operating system
+# Sistema operativo
 .DS_Store
 Thumbs.db
 
-# Dependencies, browser test output and packaged builds
+# Agent context
+.agents/
+# Development dependencies and disposable browser output
 node_modules/
 test-results/
 playwright-report/
 dist/
+
