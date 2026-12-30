@@ -9,6 +9,11 @@ test('content cannot list vault, unlock or forge biometric completion', () => {
   for (const type of ['LIST_CREDENTIALS', 'GET_CREDENTIAL', 'UNLOCK_VAULT', 'UNLOCK_AND_FILL', 'BIOMETRIC_AUTH_COMPLETE', 'STORE_CREDENTIAL', 'SAVE_SETTINGS']) assert.throws(() => authorizeMessage({ type }, content), /Forbidden/);
   assert.equal(authorizeMessage({ type: 'REQUEST_AUTOFILL' }, content), 'content');
 });
+test('content script is refused the unused site-credential listing and breach-check routes', () => {
+  for (const type of ['LIST_SITE_CREDENTIALS', 'HIBP_CHECK']) assert.throws(() => authorizeMessage({ type }, content), /Forbidden/);
+  const popup = { id: chrome.runtime.id, url: chrome.runtime.getURL('popup/popup.html'), tab: { id: 2 } };
+  assert.equal(authorizeMessage({ type: 'HIBP_CHECK' }, popup), 'management');
+});
 test('extension management page in a tab is trusted but auth window has limited capabilities', () => {
   const sender = { id: chrome.runtime.id, url: chrome.runtime.getURL('popup/popup.html'), tab: { id: 2 } };
   assert.equal(authorizeMessage({ type: 'INITIALIZE_VAULT' }, sender), 'management');

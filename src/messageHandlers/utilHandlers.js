@@ -49,7 +49,6 @@ export const utilHandlers = new Map([
   ['SYNC_RESOLVE', async m => { return vault.resolveSyncGeneration(m.revision, m.passphrase, Boolean(m.merge), m.expectedRevision); }],
   ['SYNC_COMPACT', async m => vault.compactSync({ manual: m.manual === true })],
   ['SYNC_CLEAR_ARCHIVE', async m => { await vault.clearSyncArchive(m.passphrase); return {}; }],
-  ['LIST_SITE_CREDENTIALS', requests.listForOrigin],
   ['REQUEST_AUTOFILL', requests.createRequest],
   ['PROMPT_SAVE_CREDENTIAL', (m, s) => requests.createRequest(m, s, 'save')],
   ['AUTH_REQUEST_DETAILS', requests.requestDetails],

@@ -207,18 +207,6 @@ export async function clearRequests() {
   const all = await getStorage('session', null); const keys = Object.keys(all).filter(key => key.startsWith(PREFIX));
   if (keys.length) await removeStorage('session', keys);
 }
-export function listForOrigin(_message, sender) {
-  return withVaultLock(async () => {
-    const origin = senderOrigin(sender);
-    try {
-      const entries = (await requireVault()).entries.filter(entry => matchesOrigin(entry.site, origin));
-      return { entries: entries.map(entry => ({ id: entry.id, username: entry.username, site: entry.site })), unlocked: true };
-    } catch (error) {
-      if (error.message.includes('locked') || error.message.includes('not initialized')) return { entries: [], unlocked: false };
-      throw error;
-    }
-  });
-}
 
 export function useNativeSelection(message, sender) {
   return withVaultOperation(async () => {
