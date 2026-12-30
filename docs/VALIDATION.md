@@ -4,7 +4,7 @@ What has been checked, how to repeat it, and what has not been verified. All aut
 
 ## Current results
 
-Run on 2026-12-30 at commit `ff974e1`:
+Run on 2026-12-30 at commit `bde876d`:
 
 | Check | Command | Result |
 |---|---|---|
