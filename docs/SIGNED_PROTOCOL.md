@@ -29,10 +29,10 @@ Primitive API reference: [W3C Web Cryptography](https://www.w3.org/TR/webcrypto/
 
 ## Next-format foundations — 2026-11-09
 
-[Vault-v3 and protocol-v2](PROTOCOL_V2_FOUNDATIONS.md) add per-object HKDF data and
+[Vault-v3 and protocol-v2](protocol/PROTOCOL_V2_FOUNDATIONS.md) add per-object HKDF data and
 writer-key protection, administrative protection digests, separate recovery roles,
 joint administrative parents and recursively digest-bound content ancestry.
-[Internal design review](PROTOCOL_V2_REVIEW.md) records implementation choices and
+[Internal design review](protocol/PROTOCOL_V2_REVIEW.md) records implementation choices and
 remaining application requirements. The v1 sections above describe the existing
 prototype and remain distinct from the new isolated verifier/crypto modules.
 Neither path satisfies independent review or activates production writing.

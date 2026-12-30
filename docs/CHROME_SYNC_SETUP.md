@@ -40,6 +40,6 @@ Activation checks total/per-item/item-count capacity for a candidate and a subse
 
 ## Validation and manual acceptance
 
-Automated checks are recorded in [VALIDATION.md](VALIDATION.md). The dedicated `npm run test:sync-setup-browser` uses two disposable Chromium profiles with deliberately emulated transport. New screenshots: [setup](screenshots/sync-setup/setup-light.png), [narrow device receipt](screenshots/sync-setup/receipt-narrow-dark.png), [capacity refusal](screenshots/sync-setup/capacity-dark.png).
+Automated checks are recorded in [VALIDATION.md](VALIDATION.md). The dedicated `npm run test:sync-setup-browser` uses two disposable Chromium profiles with deliberately emulated transport. The scenario writes its screenshots to the git-ignored `test-results/screenshots/sync-setup/`.
 
 For real transport acceptance, install the same extension identity in two disposable Google-authenticated Chrome profiles/devices, configure browser extension-data transport, enable sending after the guided check, and run the device test in both directions. Verify a real encrypted version reaches the receiver before confirming. Turn transport off/offline, repeat, and verify the UI shows waiting/expiry without declaring successful delivery. Restore/combine still requires user action. Do not use real credentials. This manual Google-authenticated check and physical-authenticator compatibility have not been completed by the automated suites.

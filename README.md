@@ -8,7 +8,7 @@ A Chrome extension (Manifest V3) that generates passwords, stores credentials in
 
 ## Features
 
-- **Encrypted local vault.** Create, search, edit and delete credentials. The vault lives in IndexedDB. Nothing is sent to a server, and there is no account or sync service.
+- **Encrypted local vault.** Create, search, edit and delete credentials. The vault lives in IndexedDB on your device. SecurePass has no server and no account of its own. Syncing is optional and off by default (see below).
 - **Password generator.** Configurable length, character sets and exclusions. Impossible constraints produce an explicit error.
 - **Strength check and breach lookup.** A local heuristic, plus an optional Have I Been Pwned lookup that sends only the first five characters of the SHA-1 hash (k-anonymity).
 - **Assisted autofill.** A key button next to login fields opens an account picker, restricted to the exact origin. Nothing is submitted automatically.
@@ -16,7 +16,8 @@ A Chrome extension (Manifest V3) that generates passwords, stores credentials in
 - **Encrypted backups and checkpoints.** Export a password-protected backup, preview an import and resolve duplicates. The last three local states are kept as checkpoints that you can restore.
 - **Auto-lock.** On inactivity, on OS lock or when the last browser window closes.
 - **Optional WebAuthn/PRF unlock.** Uses a compatible authenticator instead of typing the master password.
-- **Drive sync protocol (disabled).** Implemented and emulation-tested, but switched off until an independent protocol review. No data leaves the device.
+- **Optional Chrome Sync (off by default).** If you turn it on, SecurePass stores encrypted copies of the vault in Chrome's extension sync storage, so Chrome carries them to your other signed-in browsers. The copies are encrypted before they leave the extension, and Chrome Sync has small quotas, so it suits modest vaults.
+- **Google Drive sync protocol (disabled).** Implemented and tested against emulated transports, but the production write path is switched off until an independent protocol review. No vault data is written to Google Drive, and the shipped manifest has no Google sign-in. See [docs/protocol/](docs/protocol/README.md).
 
 ## Install
 
@@ -51,7 +52,7 @@ Browser scenarios run in headless Chromium through Playwright (`npx playwright i
 ```text
 manifest.json     entry points, permissions
 background/       service worker: message router
-src/              vault, crypto, generator, validation, storage, message handlers, sync (disabled)
+src/              vault, crypto, generator, validation, storage, message handlers, Chrome Sync (optional) and Drive protocol (disabled)
 popup/            popup and management UI
 content/          field discovery and autofill on web pages
 auth/, selector/  extension-owned unlock/confirm window and account picker
