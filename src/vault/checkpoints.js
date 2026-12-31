@@ -1,6 +1,7 @@
 import { readLocalVaultRecordRaw, readRecoveryRecords, writeLocalVaultRecordRaw, snapshotId, getStorage, setStorage, removeStorage } from '../utils/storage.js';
 import { decryptWithKey, decryptRecord, protectCheckpoint, encryptEntries } from './crypto.js';
 import { validateMaster, validateVaultEntries } from '../validation.js';
+import { formatProblem } from './format.js';
 import { withVaultOperation } from './queue.js';
 import { assertCurrent, commitRecord } from './repository.js';
 import { commitLocalRecovery } from './recovery.js';
@@ -52,7 +53,8 @@ export function checkpointStatus() {
     const snapshots = [];
     for (const record of records) {
       const info = { id: await snapshotId(record), revision: record.revision, updatedAt: record.updatedAt, locked: !active };
-      if (active) {
+      if (formatProblem(record)) info.unsupported = true;
+      else if (active) {
         try {
           const summary = compare(await decryptWithKey(record, active.bytes), active.entries);
           Object.assign(info, summary, { examples: summary.entries.filter(entry => entry.change !== 'unchanged').slice(0, 2).map(({ site, username, change, fields }) => ({ site, username, change, fields })) });
@@ -89,6 +91,7 @@ export function previewCheckpoint(id, mode, owner) {
   return withVaultOperation(async epoch => {
     const active = await activeVault();
     const checkpoint = await findCheckpoint(id);
+    if (formatProblem(checkpoint)) throw new Error(formatProblem(checkpoint));
     let entries;
     try { entries = await decryptWithKey(checkpoint, active.bytes); }
     catch { throw new Error('Unlock this older checkpoint with its previous master password first.'); }

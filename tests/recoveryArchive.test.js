@@ -19,9 +19,9 @@ test('inventory keeps file order and selects by immutable digest identity after 
   await assert.rejects(inventory.readSnapshot('not-in-the-archive'), /Choose a snapshot/);
   assert.equal(JSON.stringify(inventory.snapshots).includes('ciphertext'), false);
   const legacy = { salt: b64(16), iv: b64(12), ciphertext: b64(16), iterations: 600000, revision: { malformed: true } };
-  const old = await scanRecoveryArchive(blob(archive([legacy])));
-  assert.equal(old.snapshots[0].revision, undefined);
-  assert.deepEqual(await old.readSnapshot(old.snapshots[0].id), legacy);
+  await assert.rejects(scanRecoveryArchive(blob(archive([legacy]))), /format SecurePass no longer opens/);
+  const mixed = await scanRecoveryArchive(blob(archive([legacy, { ...record(), version: 3 }, record()])));
+  assert.equal(mixed.snapshots.length, 1); assert.equal(mixed.issues, 2); assert.equal(mixed.otherFormat, 2);
 });
 test('archives above 16 MiB are scanned in bounded windows and only the selected record is reread', async () => {
   const large = record('large', { padding: 'x'.repeat(600000) });

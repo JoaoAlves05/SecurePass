@@ -71,13 +71,14 @@ test('recovery restores prior encrypted snapshot without deleting current copy',
   await vault.restoreRecovery(0, PASS); assert.equal((await vault.listCredentials()).length, 1);
   assert.ok((await storage.readRecoveryRecords()).length >= 2);
 });
-test('legacy data migrates with recovery and no password normalization', async () => {
+test('unversioned data is refused without migration and keeps its exact bytes', async () => {
   const salt = crypto.getRandomValues(new Uint8Array(16)); const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await crypt.deriveMasterKey('legacy', salt); const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ entries: [entry('legacy')] })));
   const legacy = { salt: crypt.encodeKey(salt), iv: crypt.encodeKey(iv), ciphertext: Buffer.from(data).toString('base64'), iterations: 600000 };
-  await storage.writeLocalVaultRecordRaw(legacy, null); await vault.unlockVault('legacy');
-  assert.equal((await storage.readLocalVaultRecordRaw()).version, 2); assert.deepEqual((await storage.readRecoveryRecords())[0], legacy);
-  assert.equal((await vault.listCredentials())[0].password, entry().password);
+  await storage.writeLocalVaultRecordRaw(legacy, null);
+  await assert.rejects(vault.unlockVault('legacy'), /not in a format SecurePass opens/);
+  assert.deepEqual(await storage.readLocalVaultRecordRaw(), legacy);
+  assert.deepEqual(await storage.readRecoveryRecords(), []);
 });
 
 

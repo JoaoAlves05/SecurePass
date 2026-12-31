@@ -1,5 +1,6 @@
 import { withVaultOperation } from './queue.js';
 import { createRecord, decryptRecord, encryptEntries, validateRecord } from './crypto.js';
+import { formatProblem } from './format.js';
 import { validateMaster } from '../validation.js';
 import { writeLocalVaultRecordRaw, readLocalVaultRecordRaw, recordRevision, getStorage, removeStorage, clearStorage, deleteIndexedDb, setStorage } from '../utils/storage.js';
 import { clearHibpCache } from '../hibp.js';
@@ -30,6 +31,8 @@ export function restoreExternalRecord(record, passphrase, expectedRevision) {
     validateRecord(record); validateMaster(passphrase);
     const data = await decryptRecord(record, passphrase);
     const current = await readLocalVaultRecordRaw();
+    // Checked before the restore marker is written.
+    if (current && formatProblem(current)) throw new Error(formatProblem(current));
     if (expectedRevision !== undefined && recordRevision(current) !== expectedRevision) throw new Error('Vault changed. Review the restore again.');
     const active = current ? await session.current(current) : null;
     const next = active

@@ -1,3 +1,4 @@
+import { formatProblem } from '../vault/format.js';
 import { VAULT_KEY, SECUREPASS_DB_NAME, DB_VERSION, DB_STORE_NAME } from '../constants.js';
 
 function handleRuntimeError(reject) {
@@ -93,7 +94,7 @@ export function getDB() {
   });
 }
 
-export const recordRevision = record => record?.revision || record?.ciphertext || null;
+export const recordRevision = record => record?.revision || null;
 
 export async function readLocalVaultRecordRaw() {
   const db = await getDB();
@@ -118,6 +119,13 @@ export async function writeLocalVaultRecordRaw(record, expectedRevision, { recov
     const request = store.get(VAULT_KEY);
     request.onsuccess = () => {
       const previous = request.result || null;
+      // A vault in another format is never overwritten, whatever the caller expected to find.
+      const problem = previous && formatProblem(previous);
+      if (problem) {
+        failure = new Error(problem);
+        tx.abort();
+        return;
+      }
       if (expectedRevision !== undefined && recordRevision(previous) !== expectedRevision) {
         failure = new Error('Vault changed in another context. Unlock again.');
         tx.abort();
@@ -156,6 +164,6 @@ export async function readRecoveryRecords() {
 
 export async function snapshotId(record) {
   if (record.revision) return record.revision;
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(recordRevision(record)));
-  return `legacy-${Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(record)));
+  return `unversioned-${Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')}`;
 }

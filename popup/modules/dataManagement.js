@@ -22,8 +22,9 @@ const restoreFailure = 'Could not open this version. Check its master password; 
 const versionPassword = () => ({ ...password('password', 'Version’s master password'), hint: 'Use the master password this version had when it was saved.' });
 async function accessibleDestination() {
   const { status } = await checked('VAULT_STATUS');
+  if (status.unsupported) throw new Error(status.formatMessage);
   if (status.initialized && !await ensureVaultAccessible('Unlock the current vault before changing its data.')) return null;
-  // Unlocking a legacy vault can migrate its revision; capture the destination afterwards.
+  // Capture the destination after unlocking.
   return (await checked('VAULT_STATUS')).status;
 }
 async function restoreRecord(record, selected = record) {
@@ -34,7 +35,7 @@ async function restoreRecord(record, selected = record) {
 async function importFile(input) {
   const imported = await readImportFile(input);
   if (imported.kind === 'recovery') {
-    const choice = await requestOperation({ title: 'Choose a recovery snapshot', description: `Snapshots use their historical master passwords. Select one to restore locally.${imported.issues ? ` ${imported.issues} unreadable ${imported.issues === 1 ? 'version was' : 'versions were'} skipped.` : ''}`, fields: [{ name: 'snapshot', label: 'Snapshot', options: imported.snapshots.map(item => ({ value: item.id, label: snapshotLabel(item) })) }], confirmLabel: 'Review snapshot' });
+    const choice = await requestOperation({ title: 'Choose a recovery snapshot', description: `Snapshots use their historical master passwords. Select one to restore locally.${imported.issues ? ` ${imported.issues} unreadable ${imported.issues === 1 ? 'version was' : 'versions were'} skipped.` : ''}${imported.otherFormat ? ' Versions in a format SecurePass no longer opens are included in that count.' : ''}`, fields: [{ name: 'snapshot', label: 'Snapshot', options: imported.snapshots.map(item => ({ value: item.id, label: snapshotLabel(item) })) }], confirmLabel: 'Review snapshot' });
     if (choice) {
       const selected = imported.snapshots.find(item => item.id === choice.snapshot);
       const record = await imported.readSnapshot(choice.snapshot);

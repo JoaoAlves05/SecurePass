@@ -1,5 +1,6 @@
 import { MAX_IMPORT_BYTES } from './validation.js';
 import { validateRecord } from './vault/crypto.js';
+import { isOtherFormat } from './vault/format.js';
 
 export const MAX_RECOVERY_ARCHIVE_BYTES = 256 * 1024 * 1024;
 export const MAX_RECOVERY_SNAPSHOTS = 100;
@@ -74,7 +75,7 @@ class FileCursor {
 
 export async function scanRecoveryArchive(file, { signal } = {}) {
   if (!file || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > MAX_RECOVERY_ARCHIVE_BYTES || typeof file.slice !== 'function') throw new Error('Recovery archives support files up to 256 MiB. Export individual snapshots for larger archives.');
-  const cursor = new FileCursor(file, signal); const keys = new Set(); const records = []; let count = 0; let issues = 0; let kind; let version;
+  const cursor = new FileCursor(file, signal); const keys = new Set(); const records = []; let count = 0; let issues = 0; let otherFormat = 0; let kind; let version;
   // Accept a UTF-8 BOM only at the start; offsets always refer to original bytes.
   if (await cursor.fill() && cursor.bytes[0] === 239) {
     if (cursor.bytes[1] !== 187 || cursor.bytes[2] !== 191) throw invalid();
@@ -98,7 +99,7 @@ export async function scanRecoveryArchive(file, { signal } = {}) {
         if (++count > MAX_RECOVERY_SNAPSHOTS) throw new Error('Choose an archive with at most 100 snapshots.');
         const value = await cursor.value(MAX_IMPORT_BYTES); const record = parse(value.bytes);
         let valid = true;
-        try { validateRecord(record); } catch { issues++; valid = false; }
+        try { validateRecord(record); } catch { issues++; if (isOtherFormat(record)) otherFormat++; valid = false; }
         if (valid) {
           const hash = await digest(value.bytes); abort(signal);
           records.push({ id: `${key}:${count}:${hash}`, hash, start: value.start, end: value.end, revision: typeof record.revision === 'string' && /^[\w-]{1,64}$/.test(record.revision) ? record.revision : undefined, updatedAt: typeof record.updatedAt === 'string' && record.updatedAt.length <= 64 && Number.isFinite(Date.parse(record.updatedAt)) ? record.updatedAt : undefined });
@@ -116,9 +117,10 @@ export async function scanRecoveryArchive(file, { signal } = {}) {
   await cursor.expect(125); await cursor.skip();
   if (await cursor.peek() !== undefined || !keys.has('snapshots') || kind !== 'securepass-encrypted-recovery' || version !== 1) throw invalid();
   abort(signal);
+  if (!records.length && otherFormat) throw new Error('This recovery file holds versions in a format SecurePass no longer opens. Your vault was not changed.');
   if (!records.length) throw new Error('This archive has no readable encrypted snapshots. Your vault was not changed.');
   return {
-    kind: 'recovery', issues,
+    kind: 'recovery', issues, otherFormat,
     snapshots: records.map(({ id, revision, updatedAt }) => ({ id, revision, updatedAt })),
     async readSnapshot(id) {
       abort(signal);

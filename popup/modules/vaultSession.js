@@ -31,7 +31,7 @@ export async function refreshState() {
   const status = await sendMessage('VAULT_STATUS');
   if (!status.ok) { showToast(status.error, 'error'); return; }
   state.vaultInitialized = status.status.initialized;
-  const newer = $('vaultNewerFormat'); newer.hidden = !status.status.unsupported; $('unlockForm').hidden = Boolean(status.status.unsupported);
+  const newer = $('vaultNewerFormat'); newer.hidden = !status.status.unsupported; newer.textContent = status.status.formatMessage || ''; $('unlockForm').hidden = Boolean(status.status.unsupported);
   const notice = $('vaultNotice'); notice.hidden = !status.status.erasurePending; notice.textContent = status.status.erasurePending ? 'Local erasure was interrupted. Repeat Delete local SecurePass data to finish.' : '';
   if (!status.status.unlocked) { clearSensitiveUI(); return; }
   state.vaultUnlocked = true;

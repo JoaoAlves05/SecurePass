@@ -27,11 +27,12 @@ export function renderCheckpoints(snapshots) {
     tag.textContent = index === 0 ? 'Latest checkpoint' : `${index + 1} states back`;
     heading.append(title, tag);
     const description = document.createElement('p'); description.className = 'row-sub checkpoint-summary';
-    description.textContent = locked ? 'Unlock your vault to see entry counts and compare this checkpoint.'
+    description.textContent = item.unsupported ? 'Saved in a format SecurePass no longer opens. It can only be removed.'
+      : locked ? 'Unlock your vault to see entry counts and compare this checkpoint.'
         : item.needsPassword ? 'Older protection or damaged data. Unlock with its previous master password before recovery or a password change.'
           : `${plural(item.count, 'entry')} saved${!item.count ? ' · Empty vault' : ''}`;
     row.append(heading, description);
-    if (!locked && !item.needsPassword) {
+    if (!item.unsupported && !locked && !item.needsPassword) {
       const differences = document.createElement('ul'); differences.className = 'checkpoint-differences';
       const lines = [item.missing ? `${plural(item.missing, 'deleted entry')} available to recover` : '', item.changed ? `${plural(item.changed, 'entry')} with different details` : '', item.newer ? `${plural(item.newer, 'entry')} added since this checkpoint` : ''].filter(Boolean);
       if (!lines.length) lines.push('Same contents as your current vault');
@@ -39,7 +40,7 @@ export function renderCheckpoints(snapshots) {
       row.append(differences);
     }
     const actions = document.createElement('div'); actions.className = 'snapshot-actions';
-    const choices = [['review', locked ? 'Unlock to review' : 'Review checkpoint'], ['export', 'Export'], ['remove', 'Remove']];
+    const choices = item.unsupported ? [['remove', 'Remove']] : [['review', locked ? 'Unlock to review' : 'Review checkpoint'], ['export', 'Export'], ['remove', 'Remove']];
     for (const [action, label] of choices) {
       const button = document.createElement('button'); button.type = 'button'; button.className = `${action === 'review' ? 'primary' : 'secondary'} compact-btn`;
       button.textContent = label; button.dataset.snapshotId = item.id; button.dataset.snapshotAction = action;

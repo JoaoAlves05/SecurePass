@@ -9,6 +9,7 @@ const checkpoints = await import('../src/vault/checkpoints.js');
 const { restoreExternalRecord } = await import('../src/vault/recovery.js');
 const { previewBackup, commitBackup } = await import('../src/vault/backupService.js');
 const { decryptRecord } = await import('../src/vault/crypto.js');
+const { UNSUPPORTED_FORMAT } = await import('../src/vault/format.js');
 const { scanRecoveryArchive } = await import('../src/recoveryArchive.js');
 
 beforeEach(async () => { await vault.lockVault(); resetStorage(); });
@@ -24,7 +25,6 @@ const payload = async passphrase => decryptRecord(await stored(), passphrase);
 const added = { id: 'added', site: 'https://added.example', username: 'added-user', password: 'Fictional added secret 1!' };
 
 for (const [name, expected] of [
-  ['legacy-vault.json', ['alpha', 'unicode']],
   ['v2-vault.json', ['alpha', 'alpha-copy', 'restored', 'unicode']],
   ['v2-plain-payload.json', ['alpha', 'unicode']]
 ]) {
@@ -59,13 +59,6 @@ for (const [name, expected] of [
   test(`${name}: master password can be changed`, async () => {
     await install(await load());
     await vault.unlockVault(MASTER);
-    // Migrating an unversioned vault keeps the original as a checkpoint under the old protection. Today it
-    // blocks rotation until that checkpoint is unlocked once, even though the password is the same.
-    if (name === 'legacy-vault.json') {
-      await assert.rejects(vault.changeMasterPassword(MASTER, NEXT), /older checkpoint needs its previous password/);
-      const [original] = (await checkpoints.checkpointStatus()).filter(item => item.needsPassword);
-      await checkpoints.unlockCheckpoint(original.id, MASTER, (await stored()).revision);
-    }
     const before = secrets(await vault.listCredentials());
     await vault.changeMasterPassword(MASTER, NEXT);
     await vault.lockVault();
@@ -85,18 +78,6 @@ test('v2-vault.json: deletion and restore history survive an edit and a password
   assert.deepEqual(provenance.map(item => item.id).sort(), ['alpha-copy', 'restored']);
   assert.deepEqual(provenance.find(item => item.originalId).revisions, ['revision-a', 'revision-b']);
   await assert.rejects(vault.storeCredential({ ...added, id: 'removed' }), /deleted/);
-});
-
-test('legacy-vault.json: the original saved before migration can restore the whole vault', async () => {
-  await install({ record: await fixture('legacy-vault.json') });
-  await vault.unlockVault(MASTER);
-  await vault.deleteCredential('alpha');
-  const original = (await vault.recoveryStatus()).find(item => item.legacy);
-  await vault.restoreRecovery(original.id, MASTER, (await stored()).revision);
-  await vault.lockVault();
-  await vault.unlockVault(MASTER);
-  assert.deepEqual(ids(await vault.listCredentials()), ['alpha', 'unicode']);
-  assert.equal(secrets(await vault.listCredentials()).alpha, 'Fictional alpha secret 1!');
 });
 
 async function preview(id, mode) {
@@ -179,3 +160,58 @@ test('recovery files written by the previous version, with an empty sync list, a
   await vault.lockVault(); await vault.unlockVault(MASTER);
   assert.deepEqual(ids(await vault.listCredentials()), ['alpha', 'gone', 'unicode']);
 });
+
+// The unversioned layout and v3 are no longer opened. They stay exactly as stored.
+for (const [name, record] of [['legacy-vault.json', data => data], ['v3-vault.json', data => data.record]]) {
+  test(`${name}: every way of opening or replacing it is refused without changing it`, async () => {
+    const original = record(await fixture(name));
+    await storage.writeLocalVaultRecordRaw(original, undefined);
+    const refused = new RegExp(UNSUPPORTED_FORMAT);
+    const status = await vault.vaultStatus();
+    assert.equal(status.initialized, true);
+    assert.equal(status.unsupported, true);
+    assert.equal(status.formatMessage, UNSUPPORTED_FORMAT);
+    await assert.rejects(vault.unlockVault(MASTER), refused);
+    assert.equal(await vault.initializeVault(MASTER), false);
+    await assert.rejects(vault.storeCredential(added));
+    await assert.rejects(vault.changeMasterPassword(MASTER, NEXT));
+    const backupFile = await fixture('backup-encrypted.json');
+    await assert.rejects(previewBackup(backupFile, BACKUP, 'keep-both'), refused);
+    const other = await fixture('v2-vault.json');
+    await assert.rejects(restoreExternalRecord(other.record, MASTER, undefined), refused);
+    await assert.rejects(storage.writeLocalVaultRecordRaw(other.record, undefined), refused);
+    assert.deepEqual(await stored(), original);
+    assert.deepEqual(await storage.readRecoveryRecords(), []);
+    assert.equal(areas.local.localRestorePending, undefined);
+  });
+
+  test(`${name}: restoring it over nothing or over a current vault is refused`, async () => {
+    const original = record(await fixture(name));
+    await assert.rejects(restoreExternalRecord(original, MASTER, null), new RegExp(UNSUPPORTED_FORMAT));
+    assert.equal(await stored(), null);
+    await vault.initializeVault(MASTER);
+    const before = await stored();
+    await assert.rejects(restoreExternalRecord(original, MASTER, before.revision), new RegExp(UNSUPPORTED_FORMAT));
+    assert.deepEqual(await stored(), before);
+  });
+
+  test(`${name}: kept as a checkpoint it can only be removed`, async () => {
+    const original = record(await fixture(name));
+    await vault.initializeVault(MASTER);
+    const active = await stored();
+    await storage.writeLocalVaultRecordRaw(active, active.revision, { historyOnly: true, recoveryRecords: [original] });
+    const [item] = await checkpoints.checkpointStatus();
+    assert.equal(item.unsupported, true);
+    assert.equal(item.needsPassword, undefined);
+    await assert.rejects(preview(item.id, 'vault'), new RegExp(UNSUPPORTED_FORMAT));
+    await assert.rejects(vault.changeMasterPassword(MASTER, NEXT), /format SecurePass no longer opens/);
+    assert.deepEqual(await stored(), active);
+    await checkpoints.removeCheckpoints(MASTER, active.revision, item.id);
+    await vault.changeMasterPassword(MASTER, NEXT);
+  });
+
+  test(`${name}: a recovery file holding it is refused by name`, async () => {
+    const data = { kind: 'securepass-encrypted-recovery', version: 1, snapshots: [record(await fixture(name))] };
+    await assert.rejects(scanRecoveryArchive(new Blob([JSON.stringify(data)])), /format SecurePass no longer opens/);
+  });
+}

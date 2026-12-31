@@ -38,3 +38,10 @@ test('SC55: a current vault still reports supported and the same code opens it',
   assert.equal((await vault.vaultStatus()).unsupported, false); await vault.unlockVault(PASS);
   assert.equal((await vault.listCredentials()).length, 0);
 });
+test('SC55: a damaged current-format record is still reported as supported', async () => {
+  await vault.initializeVault(PASS); await vault.lockVault();
+  const record = await storage.readLocalVaultRecordRaw();
+  await storage.writeLocalVaultRecordRaw({ ...record, data: { ...record.data, ciphertext: 'broken' } }, record.revision);
+  assert.equal((await vault.vaultStatus()).unsupported, false);
+  await assert.rejects(vault.unlockVault(PASS), /Invalid encrypted data/);
+});
