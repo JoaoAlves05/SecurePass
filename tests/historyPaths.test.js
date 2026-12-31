@@ -9,6 +9,7 @@ const requests = await import('../src/autofill/requests.js');
 const checkpoints = await import('../src/vault/checkpoints.js');
 const backup = await import('../src/vault/backupService.js');
 const storage = await import('../src/utils/storage.js');
+const { vaultHandlers } = await import('../src/messageHandlers/vaultHandlers.js');
 const PASS = 'Disposable paths master 123!';
 const OWNER = 'history-paths-test';
 const origin = 'https://fictional.example';
@@ -126,4 +127,17 @@ test('clearing a nearly full vault keeps every account in history', async () => 
   assert.equal(report.historyWarning, undefined);
   const items = await historyItems();
   assert.equal(new Set(items.map(item => item.entry.id)).size, 700);
+});
+
+test('the popup is told when an edit, a delete or a clear could not keep the previous version', async () => {
+  for (const id of ['a', 'b', 'c']) await vault.storeCredential(entry(id));
+  const free = await fillStorage('accountHistory');
+  const call = (type, message) => vaultHandlers.get(type)(message);
+  try {
+    assert.equal((await call('UPDATE_CREDENTIAL', { id: 'a', updates: { password: 'second' } })).historyWarning, 'not-recorded');
+    assert.equal((await call('DELETE_CREDENTIAL', { id: 'b' })).historyWarning, 'not-recorded');
+    assert.equal((await call('CLEAR_VAULT_ENTRIES', { passphrase: PASS })).historyWarning, 'not-recorded');
+  } finally { free(); }
+  assert.equal((await call('STORE_CREDENTIAL', { entry: entry('d') })).historyWarning, undefined);
+  assert.equal((await call('DELETE_CREDENTIAL', { id: 'd' })).historyWarning, undefined);
 });

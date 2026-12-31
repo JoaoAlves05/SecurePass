@@ -16,7 +16,8 @@
     "test:anchored-browser": "node tests/anchoredSelector-browser.mjs",
     "test:package-browser": "node tests/package-browser.mjs",
     "test:backup-lock-browser": "node tests/backupLock-browser.mjs",
-    "test:vault-ui-browser": "node tests/vaultUi-browser.mjs"
+    "test:vault-ui-browser": "node tests/vaultUi-browser.mjs",
+    "test:history-browser": "node tests/history-browser.mjs"
   },
   "devDependencies": {
     "fake-indexeddb": "^6.2.4",

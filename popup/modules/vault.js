@@ -6,6 +6,7 @@ import { setView, closeModal, detectActiveOrigin, openEntryModal } from './ui.js
 import { requestVaultUnlock } from './vaultUnlock.js';
 import { copyToClipboard } from '../../src/utils/clipboard.js';
 import { createWeakGate } from '../../src/strength/gate.js';
+import { reportHistoryWarning } from './historyWarning.js';
 
 const vaultList = document.getElementById('vaultList');
 const vaultEmptyPanel = document.getElementById('vaultEmpty');
@@ -250,8 +251,9 @@ export async function deleteCredential(id) {
     showToast(response?.error || 'Unable to delete credential.', 'error');
     return;
   }
-  showToast('Credential removed from vault.', 'success');
+  if (!response.historyWarning) showToast('Credential removed from vault.', 'success');
   await refreshVaultEntries();
+  await reportHistoryWarning(response);
   resetInactivityTimer();
 }
 
@@ -293,9 +295,10 @@ export async function handleEntrySubmit(event) {
   }
 
   closeModal('entryModal');
-  showToast(state.editingEntryId ? 'Credential updated.' : 'Credential saved to vault.', 'success');
+  if (!response.historyWarning) showToast(state.editingEntryId ? 'Credential updated.' : 'Credential saved to vault.', 'success');
   state.editingEntryId = null;
   await refreshVaultEntries();
+  await reportHistoryWarning(response);
   resetInactivityTimer();
 }
 

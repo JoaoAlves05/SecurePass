@@ -9,7 +9,7 @@ export function cancelOperation() {
   pending.dialog.removeAttribute('aria-busy');
   pending.dialog.close(); pending.resolve(null);
 }
-export function requestOperation({ title, description, fields = [], details = [], changes = [], changesLabel = 'Checkpoint differences', layout, notice, confirmLabel = 'Continue', busyLabel = 'Working…', failureMessage, danger = false, cancelOnLock = false, worksLocked = false, action, submit }) {
+export function requestOperation({ title, description, fields = [], details = [], changes = [], changesLabel = 'Checkpoint differences', layout, notice, confirmLabel = 'Continue', busyLabel = 'Working…', failureMessage, danger = false, cancelOnLock = false, worksLocked = false, acknowledge = false, action, submit }) {
   if (active) return Promise.reject(new Error('Finish or cancel the current operation first.'));
   const dialog = document.getElementById('operationDialog');
   dialog.classList.toggle('checkpoint-operation', layout === 'checkpoint');
@@ -79,7 +79,7 @@ export function requestOperation({ title, description, fields = [], details = []
     button.addEventListener('click', () => action.run(button)); body.prepend(button);
   }
   const confirm = document.getElementById('operationConfirm'); confirm.textContent = confirmLabel; confirm.classList.toggle('destructive', danger); confirm.disabled = false;
-  const cancel = document.getElementById('operationCancel'); cancel.disabled = false;
+  const cancel = document.getElementById('operationCancel'); cancel.disabled = false; cancel.hidden = acknowledge;
   return new Promise(resolve => {
     active = { dialog, resolve, cancelOnLock, worksLocked }; dialog.toggleAttribute('data-works-locked', worksLocked);
     cancel.onclick = cancelOperation;
@@ -113,7 +113,7 @@ export function requestOperation({ title, description, fields = [], details = []
       }
     };
     dialog.showModal();
-    (body.querySelector('input, select') || cancel).focus();
+    (body.querySelector('input, select') || (acknowledge ? confirm : cancel)).focus();
   });
 }
 document.addEventListener('vault-ui-locked', () => {

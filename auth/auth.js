@@ -2,6 +2,7 @@ import { authenticateBiometric } from '../src/biometric/client.js';
 import { icon } from '../content/modules/icons.js';
 import { applyTheme, watchSystemTheme } from '../popup/modules/theme.js';
 import { createWeakGate } from '../src/strength/gate.js';
+import { historyWarningText } from '../src/historyWarnings.js';
 const requestId = new URLSearchParams(location.search).get('requestId');
 const $ = id => document.getElementById(id);
 let biometricAttempted = false; let passwordRequested = false;
@@ -118,9 +119,19 @@ async function complete(payload = {}) {
   $('cancel').disabled = true;
   $('status').textContent = details.kind === 'save' || payload.action === 'add' ? 'Saving login…' : payload.action && payload.action !== 'fill' ? 'Opening password tool…' : 'Filling login…';
   try {
-    await send('AUTH_REQUEST_COMPLETE', { requestId, ...payload }); completed = true;
+    const result = await send('AUTH_REQUEST_COMPLETE', { requestId, ...payload }); completed = true;
+    if (result.historyWarning) { keepOpenWith(result.historyWarning); return; }
     $('status').textContent = details.kind === 'save' || payload.action === 'add' ? 'Login saved.' : payload.action && payload.action !== 'fill' ? 'Password tool opened.' : 'Login filled.'; window.close();
   } catch (error) { $('cancel').disabled = false; throw error; }
+}
+// Saved, but the window stays until the person has read what was not kept.
+function keepOpenWith(warning) {
+  clearTimeout(expiry);
+  $('status').textContent = 'Login saved.';
+  $('saveReview').hidden = $('save').hidden = $('manualLoginForm').hidden = $('saveManualLogin').hidden = true;
+  $('manualUsername').value = $('saveUsername').value = '';
+  $('error').textContent = historyWarningText(warning); $('error').hidden = false;
+  $('cancel').textContent = 'Done'; $('cancel').disabled = false; $('cancel').focus();
 }
 $('brandIcon').append(icon('key', 18)); $('biometric').append(icon('fingerprint', 22)); $('revealPassword').append(icon('eye'));
 $('revealManualPassword').append(icon('eye'));

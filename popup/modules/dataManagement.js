@@ -5,6 +5,7 @@ import { readBackupFile } from '../../src/backupFile.js';
 import { requestOperation } from './operationDialog.js';
 import { checked, runManagement } from './management.js';
 import { createWeakGate, requireAccepted } from '../../src/strength/gate.js';
+import { reportHistoryWarning } from './historyWarning.js';
 export function downloadJSON(data, name) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const anchor = document.createElement('a'); anchor.href = url; anchor.download = name; anchor.click();
@@ -46,7 +47,7 @@ async function importFile(input) {
         return checked('COMMIT_BACKUP', { data, backupPassword: review.backupPassword, token: review.token, newMasterPassword: values.masterPassword });
       }
     });
-    if (result) showToast(`Imported ${result.count} entries.`, 'success');
+    if (result && !await reportHistoryWarning(result)) showToast(`Imported ${result.count} entries.`, 'success');
   } finally { review.backupPassword = undefined; }
 }
 export function attachDataListeners() {
@@ -66,7 +67,7 @@ export function attachDataListeners() {
     if (!await ensureVaultAccessible('Unlock the current vault before clearing entries.')) return;
     const { status } = await checked('VAULT_STATUS');
     const result = await requestOperation({ title: 'Clear current entries', description: 'All current entries will be removed. Encrypted recovery history remains.', fields: [password()], confirmLabel: 'Clear entries', danger: true, submit: values => checked('CLEAR_VAULT_ENTRIES', { passphrase: values.password, expectedRevision: status.revision }) });
-    if (result) showToast('Entries cleared; recovery history retained.', 'success');
+    if (result && !await reportHistoryWarning(result)) showToast('Entries cleared. Deleted accounts stay in History.', 'success');
   }));
   $('snapshotList').addEventListener('click', event => {
     const button = event.target.closest('button[data-snapshot-action]');

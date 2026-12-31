@@ -4,6 +4,7 @@ import { ensureVaultAccessible } from './vault.js';
 import { requestVaultUnlock } from './vaultUnlock.js';
 import { requestOperation } from './operationDialog.js';
 import { showToast } from './toast.js';
+import { reportHistoryWarning } from './historyWarning.js';
 
 const $ = id => document.getElementById(id);
 const clientId = crypto.randomUUID();
@@ -189,7 +190,7 @@ async function recoverEntry(current, entry) {
       } finally { await request('CANCEL_CHECKPOINT_PREVIEW', { token: preview.token }).catch(() => {}); }
     });
     if (result && review === current) {
-      showToast(result.unchanged ? 'This entry already matches your vault.' : 'Entry recovered. Your other entries are unchanged.', 'success');
+      if (!await reportHistoryWarning(result)) showToast(result.unchanged ? 'This entry already matches your vault.' : 'Entry recovered. Your other entries are unchanged.', 'success');
       const scroller = $('backupsSection').closest('.settings-scroll-container'); const top = scroller.scrollTop;
       try {
         await reviewCheckpoint(current.selected, { ...current, focus: false });
@@ -234,7 +235,7 @@ async function restoreWhole(current) {
     });
     if (result && review === current) {
       closeReview(true);
-      showToast(result.unchanged ? 'Your vault contents are unchanged.' : 'Vault contents restored. Your master password is unchanged.', 'success');
+      if (!await reportHistoryWarning(result)) showToast(result.unchanged ? 'Your vault contents are unchanged.' : 'Vault contents restored. Your master password is unchanged.', 'success');
     }
   } catch (error) { warn(current, error.message); }
   finally { if (review === current) { setBusy(current, false); (current.stale ? $('checkpointReviewRefresh') : $('checkpointReviewFullRestore')).focus({ preventScroll: true }); checkFreshness(); } }

@@ -15,8 +15,12 @@ export const vaultHandlers = new Map([
   ['LOCK_VAULT', async () => { await vault.lockVault(); return {}; }],
   ['LIST_CREDENTIALS', async () => withVaultLock(async () => ({ ...await vault.vaultStatus(), entries: await vault.listCredentials() }))],
   ['STORE_CREDENTIAL', async m => ({ entry: await vault.storeCredential(validateEntry(m.entry)) })],
-  ['UPDATE_CREDENTIAL', async m => ({ entry: await vault.updateCredential(validateString(m.id, 64, 'id', true), validateEntry(m.updates, true)) })],
-  ['DELETE_CREDENTIAL', async m => { await vault.deleteCredential(validateString(m.id, 64, 'id', true)); return {}; }],
+  ['UPDATE_CREDENTIAL', async m => {
+    const report = {};
+    const entry = await vault.updateCredential(validateString(m.id, 64, 'id', true), validateEntry(m.updates, true), report);
+    return { entry, ...report };
+  }],
+  ['DELETE_CREDENTIAL', async m => { const report = {}; await vault.deleteCredential(validateString(m.id, 64, 'id', true), report); return report; }],
   ['KEEP_ALIVE', async () => ({ alive: await vault.keepAlive() })],
   ['AUTHORIZE_MASTER_PASSWORD', async (m, s) => {
     const owner = masterAuthorizationOwner(m, s);
@@ -41,8 +45,9 @@ export const vaultHandlers = new Map([
   ['PREVIEW_BACKUP', async m => previewBackup(m.data, m.backupPassword, m.strategy)],
   ['COMMIT_BACKUP', commitBackup],
   ['CLEAR_VAULT_ENTRIES', async m => {
-    await vault.clearVaultEntries(m.passphrase, m.expectedRevision);
-    return {};
+    const report = {};
+    await vault.clearVaultEntries(m.passphrase, m.expectedRevision, report);
+    return report;
   }],
   ['WIPE_DEVICE', async m => { await wipeDevice(m.passphrase, { force: m.force === true, confirmation: m.confirmation }); return {}; }],
   ['RECOVERY_ARCHIVE_STATUS', async () => ({ snapshots: await checkpointStatus() })],
