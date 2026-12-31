@@ -1,5 +1,5 @@
 import { formatProblem } from '../vault/format.js';
-import { VAULT_KEY, SECUREPASS_DB_NAME, DB_VERSION, DB_STORE_NAME } from '../constants.js';
+import { VAULT_KEY, HISTORY_KEY, SECUREPASS_DB_NAME, DB_VERSION, DB_STORE_NAME } from '../constants.js';
 
 function handleRuntimeError(reject) {
   const err = chrome.runtime?.lastError;
@@ -110,7 +110,8 @@ export async function readLocalVaultRecordRaw() {
 
 export const CHECKPOINT_LIMIT = 3;
 
-export async function writeLocalVaultRecordRaw(record, expectedRevision, { recoveryRecords, expectedRecoveryRecords, historyOnly = false } = {}) {
+// `history` is the account history to store with this write: undefined leaves it, null deletes it.
+export async function writeLocalVaultRecordRaw(record, expectedRevision, { recoveryRecords, expectedRecoveryRecords, historyOnly = false, history } = {}) {
   const db = await getDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(DB_STORE_NAME, 'readwrite');
@@ -139,13 +140,30 @@ export async function writeLocalVaultRecordRaw(record, expectedRevision, { recov
           tx.abort();
           return;
         }
-        if (recoveryRecords !== undefined) store.put(recoveryRecords.slice(0, CHECKPOINT_LIMIT), 'recovery');
-        else if (previous && !historyOnly) store.put([previous, ...existing].slice(0, CHECKPOINT_LIMIT), 'recovery');
-        if (!historyOnly) store.put(record, VAULT_KEY);
+        try {
+          if (recoveryRecords !== undefined) store.put(recoveryRecords.slice(0, CHECKPOINT_LIMIT), 'recovery');
+          else if (previous && !historyOnly) store.put([previous, ...existing].slice(0, CHECKPOINT_LIMIT), 'recovery');
+          if (history === null) store.delete(HISTORY_KEY);
+          else if (history !== undefined) store.put(history, HISTORY_KEY);
+          if (!historyOnly) store.put(record, VAULT_KEY);
+        } catch (error) {
+          failure = error;
+          tx.abort();
+        }
       };
     };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = tx.onabort = () => { db.close(); reject(failure || tx.error || new Error('Vault write aborted.')); };
+  });
+}
+
+export async function readHistoryRecord() {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE_NAME, 'readonly');
+    const request = tx.objectStore(DB_STORE_NAME).get(HISTORY_KEY);
+    tx.oncomplete = () => { db.close(); resolve(request.result || null); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('History read failed.')); };
   });
 }
 

@@ -4,7 +4,7 @@ import { validateEntry, validateImportData, validateMaster, MAX_ENTRIES, MAX_VAU
 import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, protectCheckpoint, validateRecord } from './vault/crypto.js';
 import { formatProblem } from './vault/format.js';
 import { withVaultOperation as operation } from './vault/queue.js';
-import { loadRecord, commitRecord, assertCurrent } from './vault/repository.js';
+import { loadRecord, commitRecord, commitVault, assertCurrent } from './vault/repository.js';
 import * as session from './vault/session.js';
 import { commitLocalRecovery } from './vault/recovery.js';
 import { issueMasterAuthorization, consumeMasterAuthorization } from './vault/masterAuthorization.js';
@@ -27,7 +27,7 @@ export function initializeVault(passphrase) {
     if (await loadRecord()) return false;
     const { record, bytes } = await createRecord([], passphrase);
     session.assertGeneration(epoch);
-    await commitRecord(record, null);
+    await commitRecord(record, null, { history: null });
     await session.activate(record, [], bytes, epoch, { authenticated: true });
     return true;
   });
@@ -63,18 +63,19 @@ export async function requireVault({ touch = false } = {}) {
   return session.current(record, { touch });
 }
 
-async function mutate(transform, epoch, options = {}) {
+async function mutate(transform, epoch, { report, ...options } = {}) {
   const state = await requireVault();
   await assertCurrent(state.record);
   session.assertGeneration(epoch);
   const contents = list => JSON.stringify(list.map(({ updatedAt: _updatedAt, ...entry }) => entry));
   const previousContents = contents(state.entries);
+  const before = structuredClone(state.entries);
   const entries = await transform(state.entries);
   if (contents(entries) === previousContents) return state.entries;
   if (entries.length > MAX_ENTRIES || new TextEncoder().encode(JSON.stringify({ entries })).length > MAX_VAULT_BYTES) throw new Error('Vault capacity reached (5,000 entries or 3 MB). Export a backup before reducing entries.');
   const record = await encryptEntries(state.record, entries, state.bytes, undefined, options);
   session.assertGeneration(epoch);
-  await commitRecord(record, state.record.revision);
+  await commitVault(record, state.record.revision, { before, after: entries, bytes: state.bytes, report });
   await session.activate(record, entries, state.bytes, epoch);
   return entries;
 }
@@ -96,7 +97,7 @@ export function storeCredential(entry) {
   });
 }
 
-export function updateCredential(id, updates) {
+export function updateCredential(id, updates, report) {
   return operation(async epoch => {
     let updated;
     await mutate(entries => {
@@ -105,25 +106,25 @@ export function updateCredential(id, updates) {
       updated = normalize(updates, entries[index]);
       entries[index] = updated;
       return entries;
-    }, epoch);
+    }, epoch, { report });
     return updated;
   });
 }
 
-export function deleteCredential(id) {
+export function deleteCredential(id, report) {
   return operation(epoch => mutate(entries => {
     if (!entries.some(e => e.id === id)) throw new Error('Credential not found.');
     return entries.filter(e => e.id !== id);
-  }, epoch));
+  }, epoch, { report }));
 }
 
-export function clearVaultEntries(passphrase, expectedRevision) {
+export function clearVaultEntries(passphrase, expectedRevision, report) {
   return operation(async epoch => {
     const state = await requireVault();
     if (expectedRevision !== undefined && state.record.revision !== expectedRevision) throw new Error('Vault changed. Review the deletion again.');
     await decryptRecord(state.record, validateMaster(passphrase));
     session.assertGeneration(epoch);
-    await mutate(() => [], epoch);
+    await mutate(() => [], epoch, { report });
   });
 }
 
