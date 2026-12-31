@@ -20,9 +20,6 @@ test('each mutation derives a fresh encryption domain and retains direct digest-
   assert.notEqual(next.keySalt, first.record.keySalt); assert.notEqual(third.keySalt, next.keySalt);
   assert.deepEqual(next.parents, [first.record.revision]); assert.deepEqual(third.parents, [next.revision]);
   assert.equal((await crypt.decryptWithKey(third, first.bytes))[0].notes, entries[0].notes);
-  const payload = await crypt.decryptPayloadWithKey(third, first.bytes);
-  const merged = await crypt.encryptMergedPayload(third, payload, first.bytes, [third.revision, 'remote-parent'], crypto.randomUUID());
-  assert.notEqual(merged.keySalt, third.keySalt); assert.deepEqual(await crypt.decryptPayloadWithKey(merged, first.bytes), payload);
 });
 test('salt, revision, epoch, ancestry and ciphertext tampering fail authenticated decryption', async () => {
   const { record, bytes } = await crypt.createRecord(entries, PASS, { version: 3 });

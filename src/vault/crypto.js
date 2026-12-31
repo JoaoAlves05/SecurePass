@@ -132,18 +132,6 @@ export async function encryptEntries(previous, entries, bytes, parents = previou
   return record;
 }
 
-// Callers obtain metadata through a revision-bound authenticated merge review.
-export async function encryptMergedPayload(previous, payload, bytes, parents, revision) {
-  await decryptPayloadWithKey(previous, bytes);
-  payload = validatePayload(payload);
-  const record = { ...previous, revision, parents: [...new Set(parents)].sort(), updatedAt: new Date().toISOString() };
-  freshKeySalt(record);
-  if (record.parents.length < 1 || record.parents.length > 2 || !record.parents.includes(previous.revision) || record.parents.includes(revision)) throw new Error('Invalid selected merge ancestry.');
-  validateRecord(record);
-  record.data = await seal(payload, await payloadKey(bytes, record), dataContext(record));
-  return record;
-}
-
 // Historical contents share the active protection, retaining their content ID/date.
 export async function protectCheckpoint(previous, entries, active, bytes, history) {
   entries = validateVaultEntries(entries);
@@ -152,19 +140,6 @@ export async function protectCheckpoint(previous, entries, active, bytes, histor
   if (record.version === 3) record.updatedAt = new Date(record.updatedAt).toISOString();
   freshKeySalt(record);
   record.data = await seal(createPayload(entries, history), await payloadKey(bytes, record), dataContext(record));
-  validateRecord(record);
-  return record;
-}
-
-// Moves complete authenticated contents to another epoch. The protection comes
-// from a verified administrative state whose root has already been opened.
-export async function encryptPayloadForEpoch(protection, payload, bytes, parents) {
-  const record = {
-    kind: 'securepass-vault', version: 3, vaultId: protection.vaultId, revision: crypto.randomUUID(), parents: [...new Set(parents)].sort(), keyEpoch: protection.keyEpoch,
-    updatedAt: new Date().toISOString(), kdf: structuredClone(protection.kdf), wrappedKey: structuredClone(protection.wrappedKey)
-  };
-  freshKeySalt(record);
-  record.data = await seal(validatePayload(payload), await payloadKey(bytes, record), dataContext(record));
   validateRecord(record);
   return record;
 }
