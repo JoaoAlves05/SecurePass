@@ -184,7 +184,8 @@ async function scenario(mode, extension) {
       await timed.locator('#openSettings').click(); await timed.locator('[data-settings-section="securitySection"]').click();
       await timed.locator('#changeMasterKeyBtn').click(); await timed.locator('#currentMaster').fill(STRONG);
       await timed.locator('#masterIdentityForm [type="submit"]').click(); await timed.locator('#masterForm').waitFor();
-      await timed.clock.fastForward(AUTHORIZATION_MS - 1000);
+      // Stop the page clock shortly before the expiry, so that typing and clicking cannot outlast it.
+      await timed.clock.pauseAt(await timed.evaluate(() => Date.now()) + AUTHORIZATION_MS - 2000);
       await timed.locator('#nextMaster').fill(WEAK); await timed.locator('#confirmNextMaster').fill(WEAK);
       await timed.locator('#masterForm [type="submit"]').click();
       await timed.clock.runFor(5000);
@@ -192,6 +193,7 @@ async function scenario(mode, extension) {
       assert.match(await timed.locator('#masterChangeError').textContent(), /confirmation expired/);
       assert.equal(await timed.locator('#currentMaster').isEnabled(), true, 'the expired form must not stay busy');
       assert.equal(await timed.locator('#masterIdentityForm [type="submit"]').isEnabled(), true);
+      await timed.clock.resume(); // the clock belongs to the whole context
       await timed.close();
       console.log('  hung: confirmation expiring during the check passed');
     }
