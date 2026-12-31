@@ -421,7 +421,7 @@ try {
   await managementTab.locator('#securitySection').waitFor({ state: 'visible' });
   await managementTab.close();
   assert.deepEqual(errors, []);
-  console.log('Hierarchical Settings passed: list/detail/sidebar navigation, keyboard/back/history/scroll/focus, legacy deep links and tab transfer, light/dark layouts at 320–1600px, readable cache state, preferences/reset/cache, encrypted backup and version downloads, import/conflicts, local/archive restores and deduplication, legacy remote merge, archive/entry cleanup, device erasure and inline password/virtual-PRF master rotation with biometric revocation.');
+  console.log('Hierarchical Settings passed: list/detail/sidebar navigation, keyboard/back/history/scroll/focus, legacy deep links and tab transfer, light/dark layouts at 320–1600px, readable cache state, preferences/reset/cache, encrypted backup and version downloads, import/conflicts, local/archive restores and deduplication, archive/entry cleanup, device erasure and inline password/virtual-PRF master rotation with biometric revocation.');
 } catch (failure) {
   for (const page of context?.pages() || []) {
     console.error(await page.evaluate(() => ({ error: document.querySelector('#operationError')?.textContent, activity: document.querySelector('#managementActivity')?.textContent, toast: document.querySelector('#toast')?.textContent, empty: document.querySelector('#backupEmptyState')?.hidden, messages: globalThis.settingsMessageTrace?.slice(-20) })).catch(() => ({ pageUnavailable: true })));

@@ -1,8 +1,8 @@
 # SecurePass architecture
 
-SecurePass is a Manifest V3 Chrome extension written in plain JavaScript ES modules. There is no build step and no runtime dependency: all cryptography uses the browser's Web Crypto API. The vault is stored locally in IndexedDB. Everything else (the popup, the account selector, the autofill button, optional Chrome Sync) is built around keeping the master password and the decrypted vault out of web pages.
+SecurePass is a Manifest V3 Chrome extension written in plain JavaScript ES modules. There is no build step, and all cryptography uses the browser's Web Crypto API. The only third-party code at runtime is the password strength matcher and word lists in `vendor/zxcvbn/`, committed as generated files. The vault is stored locally in IndexedDB. There is no server and no synchronization: the vault leaves the device only in files the user exports. Everything else (the popup, the account selector, the autofill button) is built around keeping the master password and the decrypted vault out of web pages.
 
-This document describes the system as it works now. For the threat model and known limits see [SECURITY.md](SECURITY.md). For test commands see [docs/TESTING.md](docs/TESTING.md). The unfinished Google Drive sync protocol is described in [docs/protocol/](docs/protocol/README.md).
+This document describes the system as it works now. For the threat model and known limits see [SECURITY.md](SECURITY.md). For test commands see [docs/TESTING.md](docs/TESTING.md).
 
 ## Execution contexts
 
@@ -21,7 +21,7 @@ Chrome runs the extension in separate contexts. SecurePass gives each one the sm
 
 ## Message routing
 
-All requests reach the service worker as `chrome.runtime` messages. `background/serviceWorker.js` stays thin: it merges the handler maps in `src/messageHandlers/` (vault, biometric, utility and Drive handlers) into one `Map` keyed by `message.type`. Before dispatching, `authorizeMessage()` in `src/security/messages.js` decides which context sent the message:
+All requests reach the service worker as `chrome.runtime` messages. `background/serviceWorker.js` stays thin: it merges the handler maps in `src/messageHandlers/` (vault, biometric and utility handlers) into one `Map` keyed by `message.type`. Before dispatching, `authorizeMessage()` in `src/security/messages.js` decides which context sent the message:
 
 - `management`: the exact bundled popup page. Full access.
 - `authentication`: `/auth/auth.html`. A fixed allowlist covering unlock, vault status, biometric ceremonies and the auth-request lifecycle.
@@ -34,11 +34,11 @@ A message type outside its context's allowlist is rejected. Adding a route there
 
 ### Format and keys
 
-A vault record has a random vault ID, a key epoch, a revision and the revision's parents. Credentials live in one AES-256-GCM ciphertext under a random 256-bit **data key**. The master password is never stored. It goes through PBKDF2-SHA-256 (600,000 iterations, random 128-bit salt) to derive a key that wraps the data key. A fresh 96-bit IV is used for every encryption. Both ciphertexts carry GCM additional authenticated data: the data ciphertext is bound to the vault ID, key epoch, revision and parents (and the format version), and the wrapped key only to the vault ID and key epoch. A ciphertext therefore cannot be moved to another vault or revision unnoticed.
+A vault record (format 2, the only one opened or written, see `src/vault/format.js`) has a random vault ID, a key epoch, a revision and the revision's parents. Credentials live in one AES-256-GCM ciphertext under a random 256-bit **data key**. The master password is never stored. It goes through PBKDF2-SHA-256 (600,000 iterations, random 128-bit salt) to derive a key that wraps the data key. A fresh 96-bit IV is used for every encryption. Both ciphertexts carry GCM additional authenticated data: the data ciphertext is bound to the format version, vault ID, key epoch, revision and parents, and the wrapped key to the vault ID and key epoch. A ciphertext therefore cannot be moved to another vault or revision unnoticed.
 
-Changing the master password deliberately generates a fresh data key: it creates a new record and re-encrypts the retained checkpoints in the same IndexedDB transaction, instead of only re-wrapping the old key. Older unversioned vaults are read once and migrated to version 2 when unlocked; the original record is kept as a checkpoint. An optional version 3 format derives a per-object data key with HKDF and is used by the Drive protocol work. A vault written by a newer version is never opened or overwritten.
+Changing the master password deliberately generates a fresh data key: it creates a new record and re-encrypts the retained checkpoints in the same IndexedDB transaction, instead of only re-wrapping the old key. A record in any other format, older or newer, is refused with a message and left as stored; the write transaction itself will not replace it.
 
-The decrypted payload (`src/vault/payload.js`) holds entries, deletion tombstones and restore provenance, within 3 MiB and 20,000 history items. See [docs/protocol/VAULT_PAYLOAD.md](docs/protocol/VAULT_PAYLOAD.md).
+The decrypted payload (`src/vault/payload.js`) holds entries, deletion tombstones and restore provenance. See [docs/VAULT_PAYLOAD.md](docs/VAULT_PAYLOAD.md).
 
 ### Session and locking
 
@@ -53,15 +53,16 @@ Locking increments a generation counter first, so any asynchronous work that sta
 
 ### Writing safely
 
-Every mutation works on a copy and runs under one exclusive Web Lock (`securepass-vault`, in `src/operationQueue.js`) that also serializes work across extension contexts. The commit in `src/utils/storage.js` runs in a single IndexedDB transaction that writes the new record, the previous record as a checkpoint, and, only when Chrome Sync is on, an outbox marker (revision and vault ID, never plaintext). With Sync off, any stale marker is cleared. It compares the stored revision with the one the caller read, so a stale writer fails instead of overwriting newer data. In-memory state is updated only after the transaction completes.
+Every mutation works on a copy and runs under one exclusive Web Lock (`securepass-vault`, in `src/operationQueue.js`) that also serializes work across extension contexts. The commit in `src/utils/storage.js` runs in a single IndexedDB transaction that writes the new record and keeps the previous one as a checkpoint. It compares the stored revision with the one the caller read, so a stale writer fails instead of overwriting newer data. In-memory state is updated only after the transaction completes.
 
-`src/cryptoVault.js` is the application service on top of this (create, unlock, credential CRUD, rotation, import). `src/vault/` holds crypto, session, repository, checkpoints, backup, recovery and Chrome Sync services.
+`src/cryptoVault.js` is the application service on top of this (create, unlock, credential CRUD, rotation, import). `src/vault/` holds crypto, session, repository, checkpoints, backup and recovery services.
 
 ## Backups, checkpoints and recovery
 
-- **Checkpoints.** IndexedDB keeps the last three previous local states (`CHECKPOINT_LIMIT`). The UI can compare a checkpoint with the live vault, restore one entry, or restore the whole vault. A local restore turns Chrome Sync and Drive publication off, so a restored state is never published automatically, and the replaced state becomes a checkpoint. Checkpoints encrypted with an older key must be migrated with that password or removed before the master password can change.
-- **Encrypted backups.** Export produces a file encrypted with a separate backup password (at least 12 characters, PBKDF2 600,000 iterations, AES-GCM). Import is two steps. A preview decrypts the file and plans the merge (new, identical, conflicting entries; policies keep-both, skip or replace) and returns a token bound to the source digest, the destination revision, the session generation and a five-minute expiry. Commit revalidates all of these. A backup can also create a new local vault when none exists.
-- **Recovery exports.** Individual saved versions can be exported one per file (16 MiB limit). `src/recoveryArchive.js` reads large legacy aggregate archives up to 256 MiB in bounded windows.
+- **Checkpoints.** IndexedDB keeps the last three previous local states (`CHECKPOINT_LIMIT`). The UI can compare a checkpoint with the live vault, restore one entry, or restore the whole vault. The replaced state becomes a checkpoint. Restoring a whole checkpoint over the current vault asks for identity again if the last check is more than five minutes old. Checkpoints encrypted with an older key must be migrated with that password or removed before the master password can change.
+- **Encrypted backups.** Export produces a file encrypted with a separate backup password (at least 12 characters, PBKDF2 600,000 iterations, AES-GCM). Import is two steps. A preview decrypts the file and plans the merge (new, identical and conflicting entries, and accounts that keep-both would list with two passwords; policies keep-both, skip or replace) and returns a token bound to the source digest, the destination revision, the session generation and a five-minute expiry. Commit revalidates all of these. A backup can also create a new local vault when none exists.
+- **Recovery exports.** Individual saved versions can be exported one per file (16 MiB limit), encrypted with the master password that version had. `src/recoveryArchive.js` reads larger files holding several versions, up to 256 MiB, in bounded windows.
+- **Interrupted operations.** A restore leaves a marker and is finished when the service worker next starts. An interrupted erasure is not resumed: the popup asks the user to repeat it.
 - **Erasure.** Device erasure deletes local data only. A forced erase can remove records that can no longer be decrypted, without granting access to their contents.
 
 ## Autofill and saving logins
@@ -82,30 +83,24 @@ Biometrics are optional and need a WebAuthn authenticator that supports the PRF 
 
 ## Generator, breach check and clipboard
 
-- `src/passwordGenerator.js` produces passwords from the selected character sets and reports impossible constraints as errors. `src/passwordStrength.js` is a local heuristic.
+- `src/passwordGenerator.js` produces passwords from the selected character sets and reports impossible constraints as errors.
 - `src/hibp.js` checks Have I Been Pwned only when asked. It sends the first five characters of the SHA-1 hash with the `Add-Padding` header, and caches results with a configurable lifetime.
 - `src/clipboard/` and the offscreen document perform copy and timed cleanup (default 30 seconds, configurable). Cleanup checks that the clipboard still holds the copied value, so it does not erase unrelated text.
 
-## Chrome Sync (optional, off by default)
+## Password strength and master password rules
 
-Sync is controlled by `useSync` in `src/settings.js`, which defaults to `false` and can change only through an explicit transition, never through ordinary settings saves. When enabled, `src/vault/sync.js` publishes encrypted vault copies as immutable chunks plus a checksummed manifest in `chrome.storage.sync`. IndexedDB stays authoritative. A retry service (`src/vault/retry.js`) resumes pending publication at startup and on alarms with persisted backoff. Setup first checks that Chrome's quotas have room for the current vault and another complete version. Divergent copies from other devices are never merged silently: the user inspects them, then restores a chosen copy or merges it explicitly. See [docs/CHROME_SYNC_SETUP.md](docs/CHROME_SYNC_SETUP.md).
+`src/strength/estimator.js` estimates the number of guesses a password needs with the zxcvbn-ts matcher and word lists from `vendor/zxcvbn/`, plus a few Portuguese terms (`src/strength/terms.js`). It folds accents, analyses the first 32 characters, and also scores a copy with runs of repeated characters collapsed. The rating comes from the base-10 logarithm of the guesses: Weak below 8, Fair below 15, Strong below 18, Excellent from there on. This is a model, and it can overrate passwords a person made up.
 
-## Google Drive protocol (disabled)
+- The estimator runs in a module Web Worker (`src/strength/worker.js`), started on first use. `src/strength/client.js` gives up after 3 seconds, drops a hung or broken worker and reports no estimate. While typing, it waits for a pause and shows only the newest answer. The answer holds a number, a rating and fixed messages, never part of the password.
+- `src/strength/blocklist.js` is a small module that the vault uses through `validateMaster(value, true)`, so creating a vault, changing the master password and creating a vault from a backup refuse the same values in the service worker. Unlocking and backup passwords do not pass through it, and the service worker never loads the large lists.
+- `src/strength/gate.js` makes each of the five screens that set a master password warn once about a Weak or Fair one. It records that it warned, not the password.
+- `scripts/vendor/build.mjs` regenerates `vendor/zxcvbn/` from exact package versions, and `SHA256SUMS` records the result. Sources and licences are in `THIRD_PARTY_NOTICES.md`.
 
-`src/sync/` and parts of `src/vault/` implement a multi-device protocol on Google Drive's per-app data folder: signed administrative history, device enrollment and revocation, recovery kits, key rotation, signed revisions, three-way merge and a review interface. It is covered by tests against emulated transports and is **not reachable by users**:
+The master password is not normalized before PBKDF2. NIST SP 800-63B-4 recommends NFC; applying it now could stop an existing vault from opening.
 
-- the production write gate `reviewedForProduction` in `src/sync/driveRuntime.js` returns `false`;
-- the shipped manifest has no `identity` permission or OAuth client. `npm run configure:google` builds a separate development copy that adds them.
+## Network
 
-| Area | Main modules |
-|---|---|
-| Transport | `driveTransport.js`, `googleConnection.js`, `publication*.js` |
-| Authority and devices | `signedProtocol.js`, `authorizationGraph.js`, `administration*.js`, `authorityAdoption.js` |
-| Keys and recovery | `recoveryKit.js`, `keyHistory.js`, `globalRotation.js`, `epochTransition.js` |
-| Lifecycle | `vaultMigration.js`, `driveSetup.js`, `forkResolution.js`, `remoteRetention.js` |
-| Merge | `src/vault/threeWayMerge.js`, `authenticatedMerge.js`, `mergeService.js`, `driveReview.js` |
-
-The design documents are indexed in [docs/protocol/README.md](docs/protocol/README.md), with [DRIVE_LIFECYCLE.md](docs/DRIVE_LIFECYCLE.md) and [SIGNED_PROTOCOL.md](docs/SIGNED_PROTOCOL.md) as the best starting points. Remaining work is in [docs/ROADMAP.md](docs/ROADMAP.md).
+The only request in the extension's code is the breach lookup in `src/hibp.js`. The manifest asks for host access to `api.pwnedpasswords.com` alone, and the extension pages' CSP limits `connect-src` to the extension itself and that host. Content scripts run on `http` and `https` pages to offer autofill and do not send requests of their own.
 
 ## Settings
 
@@ -117,19 +112,20 @@ The design documents are indexed in [docs/protocol/README.md](docs/protocol/READ
 |---|---|
 | `background/serviceWorker.js` | Listeners, alarms, lock triggers, message dispatch |
 | `src/security/` | Origin policy and per-context allowlists |
+| `src/strength/` | Strength estimate, its worker, and the master password rules |
+| `vendor/zxcvbn/` | Generated third-party matcher and word lists |
 | `src/cryptoVault.js` | Vault application service |
-| `src/vault/` | Crypto envelopes, session, repository, checkpoints, backup, recovery, Chrome Sync |
+| `src/vault/` | Crypto envelopes, format check, session, repository, checkpoints, backup, recovery |
 | `src/utils/storage.js` | IndexedDB and `chrome.storage` access, transactional commit |
 | `src/autofill/` | Fill requests, save candidates, origin and document binding |
 | `src/biometric/` | WebAuthn client, assertion verification, PRF key wrapping |
 | `src/clipboard/`, `offscreen.js` | Clipboard copy and cleanup |
 | `src/messageHandlers/` | Thin adapters from messages to services |
-| `src/sync/` | Drive protocol (disabled) |
 | `popup/` | `popup.js` only bootstraps; features live in `popup/modules/`, shared state in `popup/state.js` |
 | `content/` | Field discovery, key button, filling |
 | `auth/`, `selector/` | Authentication window and account selector |
 | `tests/` | Node tests, shared helpers and Playwright scenarios |
-| `scripts/` | Static checks and runtime ZIP packaging |
+| `scripts/` | Static checks, runtime ZIP packaging and the vendor generator |
 
 ## Checks and tests
 
@@ -139,6 +135,6 @@ The design documents are indexed in [docs/protocol/README.md](docs/protocol/READ
 
 - **Separate data key.** The password-derived key only wraps a random data key, so biometric unlock can wrap the same key without storing the password. Changing the master password deliberately generates a new data key and re-encrypts the vault and its checkpoints, instead of only re-wrapping the old key.
 - **Explicit origin-bound fill.** Credentials are never pushed to pages automatically. The user chooses one account for the exact origin, and only that credential crosses to the page.
-- **Local first.** IndexedDB is the source of truth. Sync and Drive are transports that publish encrypted copies after the local commit.
-- **Fail closed.** Unknown formats, tampered data and ambiguous remote history are refused or preserved for review. Nothing is truncated or merged silently.
+- **Local only.** IndexedDB holds the single source of truth. Moving data between computers is an explicit export and import.
+- **Fail closed.** Unknown formats and tampered data are refused. Nothing is truncated or merged silently.
 - **Capabilities over trust.** Each extension context has an allowlist, and the sensitive ones (authentication, selector) run on non-web-accessible or minimal extension pages.

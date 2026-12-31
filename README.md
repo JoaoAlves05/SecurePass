@@ -1,23 +1,45 @@
 # SecurePass
 
-A Chrome extension (Manifest V3) that generates passwords, stores credentials in an encrypted local vault and fills them into login forms. It is written in plain JavaScript ES modules, uses the Web Crypto API and has no runtime dependencies or build step.
+A Chrome extension (Manifest V3) that generates passwords, stores credentials in an encrypted local vault and fills them into login forms. It is written in plain JavaScript ES modules, uses the Web Crypto API and needs no build step. The one piece of third-party code it ships is a password strength matcher with its word lists (see [Included third-party code](#included-third-party-code)).
 
 ![SecurePass in dark mode: settings navigation and security controls in a management tab](docs/screenshots/settings-management-dark.png)
 
-> **Status:** version 0.2.0, a personal project. It has automated tests but no independent security audit, so don't use it for data you can't lose. See [SECURITY.md](SECURITY.md) for the threat model and limits.
+> **Status:** version 0.3.0, a personal project. It has automated tests but no independent security audit, so don't use it for data you can't lose. See [SECURITY.md](SECURITY.md) for the threat model and limits.
 
 ## Features
 
-- **Encrypted local vault.** Create, search, edit and delete credentials. The vault lives in IndexedDB on your device. SecurePass has no server and no account of its own. Syncing is optional and off by default (see below).
+- **Encrypted local vault.** Create, search, edit and delete credentials. The vault lives in IndexedDB on your device. SecurePass has no server, no account and no sync.
 - **Password generator.** Configurable length, character sets and exclusions. Impossible constraints produce an explicit error.
-- **Strength check and breach lookup.** A local heuristic, plus an optional Have I Been Pwned lookup that sends only the first five characters of the SHA-1 hash (k-anonymity).
+- **Strength check and breach lookup.** A local estimate of how many guesses a password would take, rated Weak, Fair, Strong or Excellent, plus an optional Have I Been Pwned lookup that sends only the first five characters of the SHA-1 hash (k-anonymity).
+- **Master password rules.** At least 16 characters, with no required character types. A password found whole in a list of leaked passwords, or that is the name SecurePass with only digits and symbols around it, is refused. A Weak or Fair one gets a warning, and you decide.
 - **Assisted autofill.** A key button next to login fields opens an account picker, restricted to the exact origin. Nothing is submitted automatically.
 - **Save suggestions.** Detects a submitted login and asks before saving or updating it.
-- **Encrypted backups and checkpoints.** Export a password-protected backup, preview an import and resolve duplicates. The last three local states are kept as checkpoints that you can restore.
+- **Encrypted backups and checkpoints.** Export a password-protected backup, preview an import and see how many accounts it would duplicate. The last three local states are kept as checkpoints that you can restore.
 - **Auto-lock.** On inactivity, on OS lock or when the last browser window closes.
 - **Optional WebAuthn/PRF unlock.** Uses a compatible authenticator instead of typing the master password.
-- **Optional Chrome Sync (off by default).** If you turn it on, SecurePass stores encrypted copies of the vault in Chrome's extension sync storage, so Chrome carries them to your other signed-in browsers. The copies are encrypted before they leave the extension, and Chrome Sync has small quotas, so it suits modest vaults.
-- **Google Drive sync protocol (disabled).** Implemented and tested against emulated transports, but the production write path is switched off until an independent protocol review. No vault data is written to Google Drive, and the shipped manifest has no Google sign-in. See [docs/protocol/](docs/protocol/README.md).
+
+## Password strength
+
+The rating follows recommendations of [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html): length and a list of blocked passwords, without composition rules. SecurePass is not certified against that document and does not claim to conform to it.
+
+| Rating | Estimated guesses |
+|---|---|
+| Weak | below 10^8 |
+| Fair | 10^8 to 10^15 |
+| Strong | 10^15 to 10^18 |
+| Excellent | 10^18 or more |
+
+It is an estimate from a model of common patterns, in English and Portuguese, and not a measurement of cracking time. Only the first 32 characters are analysed. It can overrate passwords that a person made up, so a Strong or Excellent rating is not a guarantee. Randomly generated passwords and several unrelated words chosen at random are safer choices. [SECURITY.md](SECURITY.md) lists the limits.
+
+## Included third-party code
+
+`vendor/zxcvbn/` holds a generated copy of the [zxcvbn-ts](https://github.com/zxcvbn-ts/zxcvbn) matcher and a reduced set of word lists. Estimating guesses needs large lists of leaked passwords, words and names, which are not practical to write or maintain here. The copy is committed, so installing needs no package manager, and `scripts/vendor/build.mjs` regenerates it from pinned versions. The word lists keep the licences of their sources, which differ from this project's: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Local only
+
+The vault leaves your computer only in files you export yourself: encrypted backups, and encrypted copies of saved versions. The extension makes one kind of network request, the Have I Been Pwned lookup, and only when you press the button that asks for it.
+
+To move to another computer, export an encrypted backup, copy the file, and import it there. Nothing stays in step afterwards: each installation has its own vault.
 
 ## Install
 
@@ -26,6 +48,12 @@ Requires Chrome 122 or later. No build is needed.
 1. Clone the repository: `git clone https://github.com/JoaoAlves05/SecurePass.git`
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Choose **Load unpacked** and select the folder that contains `manifest.json`.
+
+## Upgrading from 0.2.0
+
+Export an encrypted backup first. This version opens vault format 2 only and no longer has Google Drive or Chrome Sync. Other formats are refused and left untouched. Removing the extension from Chrome deletes its vault, so import the backup and check your entries before removing an old installation.
+
+## Recovery
 
 There is no server-side recovery. If you lose the master password (and any configured authenticator), the vault cannot be opened. A backup also needs the password that protects it.
 
@@ -52,14 +80,15 @@ Browser scenarios run in headless Chromium through Playwright (`npx playwright i
 ```text
 manifest.json     entry points, permissions
 background/       service worker: message router
-src/              vault, crypto, generator, validation, storage, message handlers, Chrome Sync (optional) and Drive protocol (disabled)
+src/              vault, crypto, generator, validation, storage, message handlers
 popup/            popup and management UI
 content/          field discovery and autofill on web pages
 auth/, selector/  extension-owned unlock/confirm window and account picker
 tests/            Node tests and Playwright scenarios
-scripts/          checks and packaging
+vendor/           generated third-party code and word lists
+scripts/          checks, packaging and the vendor generator
 ```
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) for SecurePass. The files in `vendor/` keep their own terms: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

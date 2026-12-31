@@ -1,6 +1,6 @@
 # Security model
 
-SecurePass is a personal project. It has automated tests but **no independent security audit**, and it has not been tested on physical authenticators, on a matrix of operating systems, or against real Google-authenticated sync. Do not rely on it for credentials you cannot afford to lose or expose.
+SecurePass is a personal project. It has automated tests but **no independent security audit**, and it has not been tested on physical authenticators or on a matrix of operating systems. Do not rely on it for credentials you cannot afford to lose or expose.
 
 This document says what the extension protects, how, and where it stops. The design itself is described in [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -13,11 +13,14 @@ It does **not** protect an already unlocked browser from a compromised operating
 ## Guarantees and how they are enforced
 
 **Master password and vault**
-- The master password is requested only on `chrome-extension://` pages, never in a web page. New master passwords must have at least 16 characters; older shorter ones still unlock.
-- The vault record binds its identity, key epoch, revision and parents as authenticated data, so tampering or moving a ciphertext is detected. A vault written by a newer SecurePass version is never opened, repaired or overwritten.
+- The master password is requested only on `chrome-extension://` pages, never in a web page. New master passwords must have at least 16 characters, with no composition rules; older shorter ones still unlock. A new one is refused when the whole password is in the list of leaked passwords or is the name SecurePass with only digits and symbols around it. Unlocking and backup passwords are never checked against these rules.
+- The vault record binds its identity, key epoch, revision and parents as authenticated data, so tampering or moving a ciphertext is detected. Only vault format 2 is opened. A record in any other format, including one written by a newer version, is not opened, repaired or overwritten.
 - Five wrong unlock attempts pause unlocking for 30 seconds.
 - While unlocked, the data key is held in restricted `chrome.storage.session`, which is cleared when the browser restarts. The vault locks on the auto-lock deadline (15 minutes by default), when the operating system locks, when the last browser window closes, or on request. Locking revokes the session before any asynchronous work finishes.
 - Changing the master password generates a new data key and re-encrypts the retained local checkpoints in one transaction. It also deletes the local biometric setup.
+
+**Network**
+- The vault leaves the device only in files you export. The extension's code makes one kind of request, the breach lookup described below.
 
 **Web pages and content scripts**
 - Content scripts never receive the master password, the data key or a vault cache. The service worker authorizes every message by sender context, with an explicit allowlist for each context.
@@ -35,17 +38,11 @@ It does **not** protect an already unlocked browser from a compromised operating
 - Copied passwords are cleared after a timeout (30 seconds by default) only if the clipboard still holds the copied value. This is best effort and the timing is not exact.
 
 **Backups, checkpoints and recovery**
-- The last three local states are kept as checkpoints, encrypted like the vault, and shown only while unlocked. Older ones are pruned the next time the history is read or written, so export any older point you need before upgrading.
+- The last three local states are kept as checkpoints, encrypted like the vault; their contents are shown only while unlocked. Older ones are discarded.
 - Encrypted backups use their own password (at least 12 characters). Import is previewed first; the preview is bound to the file, the destination revision and the session, expires after five minutes, and contains no passwords or notes.
-- A local restore turns synchronization off so the restored state is not published automatically. The replaced state is kept as a checkpoint.
+- A restore keeps the replaced state as a checkpoint.
+- Exported saved versions are encrypted with the master password they had when saved.
 - There is no server-side recovery. If you lose the master password (and any configured authenticator), the vault cannot be opened. A backup needs its own password.
-
-**Chrome Sync (optional, off by default)**
-- When enabled, SecurePass writes already encrypted vault copies to Chrome's extension sync storage as immutable, checksummed chunks. Google can see that the data exists, its size and when it changes, but not its contents.
-- Remote copies are never applied automatically. The user restores or merges a chosen copy, and unexpected, incomplete or divergent remote history stops publishing instead of being resolved silently.
-
-**Google Drive sync (disabled)**
-- The Drive protocol is implemented but unreachable: its write gate in `src/sync/driveRuntime.js` is `false`, and the shipped manifest has no Google sign-in. It needs an independent protocol review before it can be enabled. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Known limitations
 
@@ -56,33 +53,38 @@ It does **not** protect an already unlocked browser from a compromised operating
 
 **Web pages**
 - Login forms inside iframes or inside shadow roots of the page are not detected: the content script runs only in the top frame and does not look inside shadow roots.
-- The password strength meter is a local heuristic and cannot judge human-chosen passwords reliably.
+- The password strength rating is an estimate, not a measurement of cracking time. It can overrate passwords that a person made up: names, dates and words joined in ways the model does not know may be rated Strong or Excellent.
+- Only the first 32 characters are analysed, so a weak beginning with a strong ending is underrated.
+- The word lists cover English and Portuguese. Words from other languages are treated as random characters and overrated.
+- The list of leaked passwords used to refuse a master password has only 22 entries of 16 characters or more. It stops very obvious choices and is not a breach check.
+- The Weak and Fair warning is advice. If the estimator fails or takes too long, a master password is created without it; the refusals above still apply.
+- The meter and the master password rules follow recommendations of NIST SP 800-63B-4. SecurePass is not certified and does not claim to conform to it.
+- A master password is used as typed, without Unicode normalization (NIST recommends NFC), so that existing vaults keep opening. A password with accented characters typed on a system that composes them differently may not unlock the vault.
 
 **Authenticators and platforms**
 - Biometric unlock is tested only with Chromium's virtual authenticator. No Windows Hello, Touch ID or physical security key has been tested.
 - Real websites and single sign-on flows, screen readers, keyboard-only use and operating-system clipboard behavior after sleep have not been tested.
 
+**No synchronization**
+- There is no sync. Two computers hold two separate vaults, and a change on one reaches the other only through an export and an import.
+- Importing an old backup or restoring an old version can bring back accounts you deleted afterwards. On import, a deleted account with no current entry for the same site and username is added back under every policy, and the preview counts it as new.
+
 **Copies that outlive a password change**
-- Exported backups, archived Sync copies and remote versions keep the password they were made with. Changing the master password cannot re-encrypt them or revoke them.
-- Checkpoints that cannot be decrypted with the current key must be unlocked with their old password, or deleted, before the master password can change.
+- Exported backups and saved versions keep the password they were made with. Changing the master password cannot re-encrypt or revoke them.
+- Checkpoints that cannot be decrypted with the current key must be unlocked with their old password, or removed, before the master password can change.
+
+**Files and clipboard**
+- Import also accepts unencrypted backup files, which anyone who obtains them can read.
+- A copied password is on the system clipboard. Clipboard history or cloud clipboard features of the operating system may keep or send a copy that SecurePass cannot clear.
 
 **Deleting data**
-- Device erasure and Clear Vault act on this device. Erasure does not delete copies in Chrome Sync, in exported files, or on other devices, and an all-device deletion is not implemented. Clear Vault removes the current entries, but checkpoints keep older contents until they expire or are removed explicitly.
+- Device erasure and Clear Vault act on this installation. They do not delete exported files. Clear Vault removes the current entries, but checkpoints keep older contents until they are replaced or removed.
 - Logical deletion cannot guarantee physical erasure from browser or operating-system backups or storage media.
-
-**Chrome Sync**
-- Chrome Sync is a transport with small quotas set by Chrome, not a general backup service. A new version may fit alone but not next to the previous one, and compaction cannot guarantee room. A quota error leaves local data intact and the publication pending.
-- Chunks left behind by an interrupted upload are not reclaimed automatically.
-- Checksums detect damage but do not make delivery atomic or prove that another device received a version. An incomplete or divergent remote history can block further publishing until it is inspected.
-- There is no distributed transaction across IndexedDB, `chrome.storage` and other devices. An interrupted local restore is finished the next time the extension reconciles it, with Sync kept off. An interrupted local erasure stays suspended until the user repeats it.
-- Multi-device behavior has been tested only with an emulated transport, never with two real Google-signed-in profiles.
-
-**Drive protocol (when it is enabled)**
-- Not independently reviewed. Real Google authorization, quotas and error codes (401, 403, 404, 429, revoked access) have not been tested with real accounts, and several recovery and migration scenarios still lack a dedicated test. See [docs/VALIDATION.md](docs/VALIDATION.md).
+- An interrupted restore is finished the next time the extension starts. An interrupted erasure stays pending until you repeat it.
 
 ## Upgrading
 
-Make an encrypted backup before upgrading an existing installation. Unversioned vaults are migrated when you unlock them, and the original record is kept as a checkpoint.
+Make an encrypted backup before upgrading. Versions before 0.3.0 could also open unversioned and version 3 vaults; 0.3.0 refuses them and leaves them as stored. It neither reads nor deletes encrypted copies that an earlier version put in Chrome Sync.
 
 ## Reporting issues
 
