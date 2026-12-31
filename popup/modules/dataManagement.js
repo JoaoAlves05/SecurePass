@@ -55,10 +55,12 @@ async function importFile(input) {
     submit: async values => ({ ...await checked('PREVIEW_BACKUP', { data, backupPassword: values.backupPassword, strategy: values.strategy }), backupPassword: values.backupPassword })
   });
   if (!review) return;
+  const duplicates = review.duplicatedPasswords;
+  const duplicateWarning = duplicates ? `\n${duplicates} ${duplicates === 1 ? 'account' : 'accounts'} will have duplicate entries because the passwords are different.` : '';
   try {
     const result = await requestOperation({
       title: review.destinationExists ? 'Confirm import' : 'Create a vault from backup',
-      description: `${review.new} new · ${review.identical} identical · ${review.conflicts} conflicting accounts.\n${review.imported} entries will be imported. ${review.destinationExists ? 'A recovery copy of your current vault is kept.' : 'Choose a master password for the new local vault. This is separate from the backup password.'}`,
+      description: `${review.new} new · ${review.identical} identical · ${review.conflicts} conflicting accounts.${duplicateWarning}\n${review.imported} entries will be imported. ${review.destinationExists ? 'A recovery copy of your current vault is kept.' : 'Choose a master password for the new local vault. This is separate from the backup password.'}`,
       fields: review.destinationExists ? [] : [password('masterPassword', 'New master password (at least 16 characters)'), password('confirmation', 'Confirm new master password')],
       confirmLabel: review.destinationExists ? 'Import entries' : 'Create local vault',
       submit: values => {

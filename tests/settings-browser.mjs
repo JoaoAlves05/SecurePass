@@ -151,6 +151,7 @@ try {
   const modified = await makeBackup('Second fictional credential');
   await upload(page, modified); await title(page, 'Unlock your backup'); await fill(page, 'backupPassword', BACKUP); await submit(page); await title(page, 'Confirm import');
   assert.match(await page.locator('#operationDescription').textContent(), /1 conflicting/);
+  assert.match(await page.locator('#operationDescription').textContent(), /1 account will have duplicate entries because the passwords are different/);
   await send(page, 'STORE_CREDENTIAL', { entry: { id: 'intervening', site: 'https://fictional.example', username: 'other', password: 'Other fictional secret' } });
   await submit(page); await page.locator('#operationError').waitFor({ state: 'visible' }); assert.match(await page.locator('#operationError').textContent(), /Vault changed/);
   await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
@@ -191,6 +192,7 @@ try {
   await upload(page, exportedBackup); await title(page, 'Unlock your backup');
   await fill(page, 'backupPassword', BACKUP); await submit(page); await title(page, 'Confirm import');
   assert.match(await page.locator('#operationDescription').textContent(), /0 entries will be imported/);
+  assert.doesNotMatch(await page.locator('#operationDescription').textContent(), /duplicate entries/);
   await submit(page);
   await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
   assert.equal((await send(page, 'VAULT_STATUS')).status.revision, beforeRepeatedImport);

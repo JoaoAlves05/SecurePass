@@ -20,6 +20,7 @@ const equal = (a, b) => ['site', 'username', 'password', 'notes'].every(key => (
 export function planImport(current, incoming, strategy = 'keep-both') {
   if (!['keep-both', 'skip', 'replace'].includes(strategy)) throw new Error('Choose an import conflict policy.');
   const entries = structuredClone(current); const stats = { new: 0, identical: 0, conflicts: 0, imported: 0 };
+  const duplicated = new Set();
   for (const item of incoming) {
     // A previous keep-both import has a new ID; recognize its exact contents too.
     if (strategy === 'keep-both' && entries.some(entry => equal(entry, item))) { stats.identical++; continue; }
@@ -31,10 +32,15 @@ export function planImport(current, incoming, strategy = 'keep-both') {
     stats.conflicts++;
     if (strategy === 'skip') continue;
     if (strategy === 'replace') entries[index] = { ...item, id: existing.id, createdAt: existing.createdAt };
-    else entries.push({ ...item, id: crypto.randomUUID() });
+    else {
+      // An account (site and username) that will now be listed with two different passwords.
+      const sameAccount = entries.filter(entry => entry.site === item.site && entry.username === item.username);
+      if (sameAccount.length && sameAccount.every(entry => entry.password !== item.password)) duplicated.add(JSON.stringify([item.site, item.username]));
+      entries.push({ ...item, id: crypto.randomUUID() });
+    }
     stats.imported++;
   }
-  return { entries: validateVaultEntries(entries), ...stats };
+  return { entries: validateVaultEntries(entries), ...stats, duplicatedPasswords: duplicated.size };
 }
 export function previewBackup(data, backupPassword, strategy) {
   return withVaultOperation(async epoch => {
@@ -47,7 +53,7 @@ export function previewBackup(data, backupPassword, strategy) {
     const preview = { token, digest: await sourceDigest(data), revision: recordRevision(current), strategy: strategy || 'keep-both', epoch, expires: Date.now() + 5 * 60000 };
     session.assertGeneration(epoch);
     await setStorage('session', { [PREVIEW]: preview });
-    return { token, destinationRevision: preview.revision, destinationExists: Boolean(current), count: incoming.length, new: plan.new, identical: plan.identical, conflicts: plan.conflicts, imported: plan.imported };
+    return { token, destinationRevision: preview.revision, destinationExists: Boolean(current), count: incoming.length, new: plan.new, identical: plan.identical, conflicts: plan.conflicts, imported: plan.imported, duplicatedPasswords: plan.duplicatedPasswords };
   });
 }
 export function commitBackup({ data, backupPassword, token, newMasterPassword }) {
