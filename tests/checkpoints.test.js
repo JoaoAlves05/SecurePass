@@ -110,8 +110,6 @@ test('full restore requires authentication within five minutes, even while the v
   assert.deepEqual(await history.recoverCheckpoint(preview.token, undefined, OWNER), { requiresAuthentication: true });
   assert.deepEqual(await storage.readLocalVaultRecordRaw(), record);
   assert.deepEqual(await storage.readRecoveryRecords(), checkpoints);
-  await assert.rejects(vault.restoreRecovery(selected, PASS, record.revision), /Confirm your identity/);
-  assert.deepEqual(await storage.readLocalVaultRecordRaw(), record);
   await assert.rejects(history.recoverCheckpoint(preview.token, undefined, OWNER), /Review/);
   await assert.rejects(vault.unlockVault('Wrong fictional password'));
   assert.equal((await history.previewCheckpoint(selected, 'vault', OWNER)).requiresAuthentication, true);

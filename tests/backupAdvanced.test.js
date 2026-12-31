@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { installChrome, resetStorage, areas, failWhen } from './helpers/chrome.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js');
+const checkpoints = await import('../src/vault/checkpoints.js');
 const storage = await import('../src/utils/storage.js');
 const backup = await import('../src/vault/backupService.js');
 const recovery = await import('../src/vault/recovery.js');
@@ -101,12 +102,19 @@ test('invalid import policies, duplicate IDs and capacity overflow leave local d
 
 test('recovery rejects a wrong historical password and a changed destination without side effects', async () => {
   await vault.initializeVault(PASS); await vault.storeCredential(entry('a'));
-  const snapshot = (await vault.recoveryStatus())[0];
+  const snapshot = (await checkpoints.checkpointStatus())[0];
   const before = await storage.readLocalVaultRecordRaw(); const history = await storage.readRecoveryRecords();
-  await assert.rejects(vault.restoreRecovery(snapshot.id, 'wrong', before.revision));
-  await assert.rejects(vault.restoreRecovery(snapshot.id, PASS, 'outdated'), /changed/);
+  const review = await checkpoints.previewCheckpoint(snapshot.id, 'vault', 'advanced-test');
+  await assert.rejects(async () => checkpoints.unlockCheckpoint(snapshot.id, 'wrong', before.revision));
+  await assert.rejects(checkpoints.unlockCheckpoint(snapshot.id, PASS, 'outdated'), /changed/);
   assert.deepEqual(await storage.readLocalVaultRecordRaw(), before);
   assert.deepEqual(await storage.readRecoveryRecords(), history);
+  assert.equal(areas.local.localRestorePending, undefined);
+  // A review made before the destination changed cannot restore over it.
+  await vault.storeCredential(entry('b'));
+  const changed = await storage.readLocalVaultRecordRaw();
+  await assert.rejects(checkpoints.recoverCheckpoint(review.token, undefined, 'advanced-test'), /vault changed/);
+  assert.deepEqual(await storage.readLocalVaultRecordRaw(), changed);
   assert.equal(areas.local.localRestorePending, undefined);
 });
 

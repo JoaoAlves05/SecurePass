@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { installChrome, resetStorage, areas, failWhen } from './helpers/chrome.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js');
+const checkpoints = await import('../src/vault/checkpoints.js');
 const storage = await import('../src/utils/storage.js');
 const crypt = await import('../src/vault/crypto.js');
 const settings = await import('../src/settings.js');
@@ -73,7 +74,9 @@ test('import IDs normalized, duplicates rejected and repeated backups skipped', 
 });
 test('recovery restores prior encrypted snapshot without deleting current copy', async () => {
   await vault.initializeVault(PASS); await vault.storeCredential(entry('one')); await vault.deleteCredential('one');
-  await vault.restoreRecovery(0, PASS); assert.equal((await vault.listCredentials()).length, 1);
+  const [latest] = await checkpoints.checkpointStatus();
+  const preview = await checkpoints.previewCheckpoint(latest.id, 'vault', 'vault-test');
+  await checkpoints.recoverCheckpoint(preview.token, undefined, 'vault-test'); assert.equal((await vault.listCredentials()).length, 1);
   assert.ok((await storage.readRecoveryRecords()).length >= 2);
 });
 test('unversioned data is refused without migration and keeps its exact bytes', async () => {

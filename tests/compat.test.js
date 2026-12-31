@@ -115,8 +115,9 @@ test('v2-checkpoints.json: an older-password checkpoint blocks rotation until it
 test('v2-checkpoints.json: a saved version restores the whole vault', async () => {
   await install(await fixture('v2-checkpoints.json'));
   await vault.unlockVault(MASTER);
-  const [first] = await vault.recoveryStatus();
-  await vault.restoreRecovery(first.id, MASTER, (await stored()).revision);
+  const [first] = await checkpoints.checkpointStatus();
+  const whole = await checkpoints.previewCheckpoint(first.id, 'vault', 'compat-test');
+  await checkpoints.recoverCheckpoint(whole.token, undefined, 'compat-test');
   assert.deepEqual(ids(await vault.listCredentials()), ['alpha', 'gone', 'unicode']);
 });
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { installChrome, resetStorage, areas, failWhen } from './helpers/chrome.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js');
+const checkpoints = await import('../src/vault/checkpoints.js');
 const storage = await import('../src/utils/storage.js');
 const cryptoVault = await import('../src/vault/crypto.js');
 const settings = await import('../src/settings.js');
@@ -50,8 +51,9 @@ test('SC23/35: keep-both import preserves full-length notes and leaves master ke
 });
 test('SC39: stable snapshot IDs survive history reordering', async () => {
   await vault.initializeVault(PASS); await vault.storeCredential(entry('a')); await vault.storeCredential(entry('b'));
-  const selected = (await vault.recoveryStatus())[0]; await vault.storeCredential(entry('c'));
-  await vault.restoreRecovery(selected.id, PASS); assert.deepEqual((await vault.listCredentials()).map(e => e.id), ['a']);
+  const selected = (await checkpoints.checkpointStatus())[0]; await vault.storeCredential(entry('c'));
+  const preview = await checkpoints.previewCheckpoint(selected.id, 'vault', 'settings-test');
+  await checkpoints.recoverCheckpoint(preview.token, undefined, 'settings-test'); assert.deepEqual((await vault.listCredentials()).map(e => e.id), ['a']);
 });
 test('SC41: force erase works with damaged local data; confirmation is mandatory', async () => {
   await vault.initializeVault(PASS);
