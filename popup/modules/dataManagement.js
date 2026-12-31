@@ -62,7 +62,7 @@ async function importFile(input) {
   try {
     const result = await requestOperation({
       title: review.destinationExists ? 'Confirm import' : 'Create a vault from backup',
-      description: `${review.new} new · ${review.identical} identical · ${review.conflicts} conflicting accounts.${duplicateWarning}\n${review.imported} entries will be imported. ${review.destinationExists ? 'A recovery copy of your current vault is kept.' : 'Choose a master password for the new local vault. This is separate from the backup password.'}`,
+      description: `${review.new} new · ${review.identical} identical · ${review.conflicts} conflicting accounts.${duplicateWarning}\n${review.imported} entries will be imported. ${review.destinationExists ? 'A checkpoint of your current vault is kept.' : 'Choose a master password for the new local vault. This is separate from the backup password.'}`,
       fields: review.destinationExists ? [] : [{ ...password('masterPassword', 'New master password (at least 16 characters)'), onInput: gate.reset }, password('confirmation', 'Confirm new master password')],
       confirmLabel: review.destinationExists ? 'Import entries' : 'Create local vault',
       submit: async values => {
@@ -114,7 +114,7 @@ export function attachDataListeners() {
     });
   });
   $('wipeDevice').addEventListener('click', () => runManagement(async () => {
-    const result = await requestOperation({ title: 'Erase only this device', description: 'Deletes the local vault, snapshots, biometric setup and preferences. Exported backup files are not touched. If you cannot unlock damaged or forgotten data, choose erase without unlocking and type ERASE THIS DEVICE.', fields: [{ name: 'mode', label: 'Verification', options: [{ value: 'password', label: 'Verify current master password' }, { value: 'force', label: 'Erase without unlocking (irreversible)' }] }, { ...password(), required: false }, { name: 'confirmation', label: 'Type ERASE THIS DEVICE for erasure without unlocking', required: false }], confirmLabel: 'Erase this device', danger: true, submit: values => checked('WIPE_DEVICE', { passphrase: values.password, force: values.mode === 'force', confirmation: values.confirmation }) });
+    const result = await requestOperation({ title: 'Erase only this device', description: 'Deletes the local vault, checkpoints, biometric setup and preferences. Exported backup files are not touched. If you cannot unlock damaged or forgotten data, choose erase without unlocking and type ERASE THIS DEVICE.', fields: [{ name: 'mode', label: 'Verification', options: [{ value: 'password', label: 'Verify current master password' }, { value: 'force', label: 'Erase without unlocking (irreversible)' }] }, { ...password(), required: false }, { name: 'confirmation', label: 'Type ERASE THIS DEVICE for erasure without unlocking', required: false }], confirmLabel: 'Erase this device', danger: true, submit: values => checked('WIPE_DEVICE', { passphrase: values.password, force: values.mode === 'force', confirmation: values.confirmation }) });
     if (result) location.reload();
   }));
 }

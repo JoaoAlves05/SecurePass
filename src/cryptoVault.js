@@ -131,25 +131,6 @@ export function overwriteVaultEntries(entries) {
   return operation(epoch => mutate(() => validateImportData({ entries }).entries, epoch));
 }
 
-export function importVaultData(data, _passphrase, strategy = 'skip') {
-  const incoming = validateImportData(data).entries;
-  if (!['skip', 'replace'].includes(strategy)) throw new Error('Invalid import strategy.');
-  return operation(async epoch => {
-    let count = 0;
-    await mutate(entries => {
-      const byId = new Map(entries.map(e => [e.id, e]));
-      for (const item of incoming) {
-        const match = byId.get(item.id) || [...byId.values()].find(e => e.site === item.site && e.username === item.username);
-        if (match && strategy === 'skip') continue;
-        byId.set(match?.id || item.id, { ...item, id: match?.id || item.id });
-        count++;
-      }
-      return [...byId.values()];
-    }, epoch, { allowRestore: true });
-    return count;
-  });
-}
-
 export async function listCredentials() {
   try { return (await requireVault()).entries; } catch (error) {
     if (error.message === 'Vault is locked') return [];

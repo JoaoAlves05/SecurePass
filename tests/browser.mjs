@@ -133,7 +133,7 @@ try {
   await popup.waitForTimeout(1600); assert.equal(await popup.evaluate(() => navigator.clipboard.readText()), 'Subsequent user clipboard value');
   assert.equal((await send(popup, 'UNLOCK_VAULT', { passphrase })).ok, true);
   const backup = await send(popup, 'EXPORT_VAULT', { backupPassword: 'Fictional backup password 123!' }); assert.equal(backup.ok, true, backup.error);
-  const preview = await send(popup, 'IMPORT_VAULT', { data: backup.data, backupPassword: 'Fictional backup password 123!', preview: true }); assert.equal(preview.count, 2);
+  const preview = await send(popup, 'PREVIEW_BACKUP', { data: backup.data, backupPassword: 'Fictional backup password 123!', strategy: 'skip' }); assert.equal(preview.count, 2);
   await popup.reload(); await popup.locator('[data-view="vault"]').click(); await popup.waitForSelector('.vault-item');
   const savedCard = popup.locator('.vault-item').first();
   assert.equal(await savedCard.locator('.vault-item-header .vault-site').textContent(), original.site);

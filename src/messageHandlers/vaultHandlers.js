@@ -1,8 +1,7 @@
 import * as vault from '../cryptoVault.js';
-import { createVaultBackup, validateMaster, validateBackupPassword, validateString, validateEntry, validateImportData } from '../validation.js';
-import { decryptBackupPayload, encryptBackupPayload, isEncryptedBackupEnvelope } from '../backupCrypto.js';
+import { createVaultBackup, validateMaster, validateBackupPassword, validateString, validateEntry } from '../validation.js';
+import { encryptBackupPayload } from '../backupCrypto.js';
 import { restoreExternalRecord, wipeDevice } from '../vault/recovery.js';
-import { readRecoveryRecords } from '../utils/storage.js';
 
 import { previewBackup, commitBackup } from '../vault/backupService.js';
 import { recoveryExportInventory, exportRecoverySnapshot } from '../vault/recoveryExport.js';
@@ -45,15 +44,6 @@ export const vaultHandlers = new Map([
   ['COMMIT_BACKUP', commitBackup],
   ['PREVIEW_RECOVERY_EXPORT', recoveryExportInventory],
   ['EXPORT_RECOVERY_SNAPSHOT', exportRecoverySnapshot],
-  ['IMPORT_VAULT', async m => {
-    const state = await vault.requireVault();
-    let source = m.data;
-    if (isEncryptedBackupEnvelope(source)) source = await decryptBackupPayload(source, validateMaster(m.backupPassword));
-    const clean = validateImportData(source);
-    vault.assertVaultGeneration(state.epoch);
-    if (m.preview) return { count: clean.entries.length };
-    return { count: await vault.importVaultData(clean, undefined, m.strategy || 'skip') };
-  }],
   ['CLEAR_VAULT_ENTRIES', async m => {
     await vault.clearVaultEntries(m.passphrase, m.expectedRevision);
     return {};
@@ -69,8 +59,5 @@ export const vaultHandlers = new Map([
     const owner = masterAuthorizationOwner(m, s);
     await withVaultLock(() => clearCheckpointPreviews(owner, validateString(m.token, 64, 'preview', true)));
     return {};
-  }],
-  ['RECOVERY_STATUS', async () => ({ snapshots: await vault.recoveryStatus() })],
-  ['RESTORE_RECOVERY', async m => { await vault.restoreRecovery(m.id ?? m.index, m.passphrase, m.expectedRevision); return {}; }],
-  ['EXPORT_RECOVERY', async () => ({ data: { kind: 'securepass-encrypted-recovery', version: 1, snapshots: await readRecoveryRecords() } })]
+  }]
 ]);

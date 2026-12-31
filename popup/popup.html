@@ -110,7 +110,7 @@
         <div class="panel generator-grid">
           <div class="hero-section">
             <h2>Generator</h2>
-            <p class="subtitle">Create strict encrypted keys.</p>
+            <p class="subtitle">Create strong random passwords.</p>
           </div>
 
           <div class="generated-output-container">
@@ -185,13 +185,13 @@
         <div id="vaultLocked" class="panel">
           <div class="hero-section">
             <h2>Vault</h2>
-            <p class="subtitle">Stored locally and intensely encrypted.</p>
+            <p class="subtitle">Encrypted and stored on this device.</p>
           </div>
           <div id="createMaster" class="vault-state hidden">
             <div class="card">
               <form id="createMasterForm" class="form-stack">
                 <div class="field-group">
-                  <label for="newMaster">Create Master Key</label>
+                  <label for="newMaster">Create master password</label>
                     <div class="input-wrapper has-toggle">
                       <input type="password" id="newMaster" autocomplete="new-password" maxlength="1024" required
                         placeholder="Choose a strong password" />
@@ -201,7 +201,7 @@
                     </div>
                 </div>
               <div class="field-group">
-                <label for="confirmMaster">Confirm Master Key</label>
+                <label for="confirmMaster">Confirm master password</label>
                   <div class="input-wrapper has-toggle">
                     <input type="password" id="confirmMaster" autocomplete="new-password" maxlength="1024" required
                       placeholder="Repeat password" />
@@ -491,8 +491,8 @@
               <div class="card"><div class="card-row cache-row"><span id="hibpCacheUsage" class="row-sub" role="status">Checking cache…</span><button id="clearHibpCache" class="secondary compact-btn" type="button" disabled>Clear cache</button></div></div>
               <div class="settings-group-heading"><h4>Delete data</h4><p class="row-sub">Review the scope of each action before confirming.</p></div>
               <div class="card settings-danger">
-                <button id="clearVault" disabled class="settings-action settings-action-danger" type="button"><span class="settings-action-copy"><span class="settings-action-title">Clear vault entries</span><span class="settings-action-description">Remove current entries and keep recovery history. Active Sync may publish the deletion.</span></span><span class="settings-action-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span></button>
-                <button id="wipeDevice" class="settings-action settings-action-danger" type="button"><span class="settings-action-copy"><span class="settings-action-title">Delete local SecurePass data</span><span class="settings-action-description">Remove this device’s vault, history, biometric setup and preferences. Remote copies are kept.</span></span><span class="settings-action-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span></button>
+                <button id="clearVault" disabled class="settings-action settings-action-danger" type="button"><span class="settings-action-copy"><span class="settings-action-title">Clear vault entries</span><span class="settings-action-description">Remove current entries and keep recovery history.</span></span><span class="settings-action-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span></button>
+                <button id="wipeDevice" class="settings-action settings-action-danger" type="button"><span class="settings-action-copy"><span class="settings-action-title">Delete local SecurePass data</span><span class="settings-action-description">Remove this device’s vault, history, biometric setup and preferences. Exported files are not deleted.</span></span><span class="settings-action-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg></span></button>
               </div>
             </section>
           </div>

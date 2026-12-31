@@ -188,7 +188,7 @@ try {
   await page.waitForFunction(() => !document.querySelector('#managementActivity').textContent && document.querySelector('#toast').textContent.includes('not a valid JSON backup'));
   assert.equal(await page.locator('#operationDialog').isVisible(), false);
   const beforeRepeatedImport = (await send(page, 'VAULT_STATUS')).status.revision;
-  const historyBeforeRepeatedImport = (await send(page, 'RECOVERY_STATUS')).snapshots;
+  const historyBeforeRepeatedImport = (await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots;
   await upload(page, exportedBackup); await title(page, 'Unlock your backup');
   await fill(page, 'backupPassword', BACKUP); await submit(page); await title(page, 'Confirm import');
   assert.match(await page.locator('#operationDescription').textContent(), /0 entries will be imported/);
@@ -196,7 +196,7 @@ try {
   await submit(page);
   await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
   assert.equal((await send(page, 'VAULT_STATUS')).status.revision, beforeRepeatedImport);
-  assert.deepEqual((await send(page, 'RECOVERY_STATUS')).snapshots, historyBeforeRepeatedImport);
+  assert.deepEqual((await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots, historyBeforeRepeatedImport);
   await page.locator('[data-snapshot-action="export"]').first().click(); await title(page, 'Export saved version');
   const [snapshotDownload] = await Promise.all([page.waitForEvent('download'), submit(page)]);
   const snapshotData = JSON.parse(await readFile(await snapshotDownload.path(), 'utf8'));
@@ -238,7 +238,7 @@ try {
   await fill(page, 'password', PASS); await submit(page);
   await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
   assert.equal((await send(page, 'LIST_CREDENTIALS')).entries.length, 0);
-  assert.ok((await send(page, 'RECOVERY_STATUS')).snapshots.length > 0);
+  assert.ok((await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots.length > 0);
   await page.locator('#wipeDevice').click(); await title(page, 'Erase only this device');
   await page.locator('#operationDialog [name="mode"]').selectOption('force'); await fill(page, 'confirmation', 'ERASE THIS DEVICE'); await submit(page);
   await page.waitForFunction(() => !document.querySelector('#backupEmptyState').hidden);
@@ -403,11 +403,6 @@ try {
   await managementTab.locator('#backupsSection').waitFor({ state: 'visible' });
   await layouts(managementTab);
   await managementTab.setViewportSize({ width: 1060, height: 900 });
-  for (const [legacy, current] of [['preferencesSection', 'generalSection'], ['recoverySection', 'backupsSection'], ['syncSection', 'advancedSection']]) {
-    await managementTab.goto(managementTab.url().split('#')[0] + `#${legacy}`);
-    await managementTab.locator(`#${current}`).waitFor({ state: 'visible' });
-    assert.equal(await managementTab.locator(`[data-settings-section="${current}"]`).getAttribute('aria-current'), 'page');
-  }
   await managementTab.setViewportSize({ width: 400, height: 650 });
   await managementTab.getByRole('button', { name: 'Back to settings', exact: true }).click();
   await managementTab.reload();
@@ -421,7 +416,7 @@ try {
   await managementTab.locator('#securitySection').waitFor({ state: 'visible' });
   await managementTab.close();
   assert.deepEqual(errors, []);
-  console.log('Hierarchical Settings passed: list/detail/sidebar navigation, keyboard/back/history/scroll/focus, legacy deep links and tab transfer, light/dark layouts at 320–1600px, readable cache state, preferences/reset/cache, encrypted backup and version downloads, import/conflicts, local/archive restores and deduplication, archive/entry cleanup, device erasure and inline password/virtual-PRF master rotation with biometric revocation.');
+  console.log('Hierarchical Settings passed: list/detail/sidebar navigation, keyboard/back/history/scroll/focus, tab transfer, light/dark layouts at 320–1600px, readable cache state, preferences/reset/cache, encrypted backup and version downloads, import/conflicts, local/archive restores and deduplication, archive/entry cleanup, device erasure and inline password/virtual-PRF master rotation with biometric revocation.');
 } catch (failure) {
   for (const page of context?.pages() || []) {
     console.error(await page.evaluate(() => ({ error: document.querySelector('#operationError')?.textContent, activity: document.querySelector('#managementActivity')?.textContent, toast: document.querySelector('#toast')?.textContent, empty: document.querySelector('#backupEmptyState')?.hidden, messages: globalThis.settingsMessageTrace?.slice(-20) })).catch(() => ({ pageUnavailable: true })));

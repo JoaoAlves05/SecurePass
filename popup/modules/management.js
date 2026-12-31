@@ -35,7 +35,7 @@ export function attachManagementListeners() {
   });
   create.addEventListener('click', () => runManagement(async () => {
     const gate = createWeakGate();
-    const result = await requestOperation({ title: 'Create a local vault', description: 'Your master password opens this vault. Choose at least 16 characters, keep it safe and export a backup. No Google account is required.', fields: [{ name: 'password', label: 'Master password', type: 'password', minLength: 16, onInput: gate.reset }, { name: 'confirmation', label: 'Confirm master password', type: 'password' }], confirmLabel: 'Create vault', submit: async values => {
+    const result = await requestOperation({ title: 'Create a local vault', description: 'Your master password opens this vault. Choose at least 16 characters, keep it safe and export a backup.', fields: [{ name: 'password', label: 'Master password', type: 'password', minLength: 16, onInput: gate.reset }, { name: 'confirmation', label: 'Confirm master password', type: 'password' }], confirmLabel: 'Create vault', submit: async values => {
       if (values.password !== values.confirmation) throw new Error('Master passwords do not match. No vault was created.');
       await requireAccepted(gate, values.password);
       const result = await checked('INITIALIZE_VAULT', { passphrase: values.password });

@@ -62,8 +62,13 @@ test('master rotation keeps data and revokes biometric wrapper', async () => {
 });
 test('import IDs normalized, duplicates rejected and repeated backups skipped', async () => {
   await vault.initializeVault(PASS); const input = { entries: [entry('one')] };
-  assert.equal(await vault.importVaultData(input), 1); assert.equal(await vault.importVaultData(input), 0);
-  await assert.rejects(async () => vault.importVaultData({ entries: [entry('same'), entry('same')] }), /Duplicate/);
+  const backup = await import('../src/vault/backupService.js');
+  const imported = async data => {
+    const review = await backup.previewBackup(data, undefined, 'skip');
+    return (await backup.commitBackup({ data, token: review.token })).count;
+  };
+  assert.equal(await imported(input), 1); assert.equal(await imported(input), 0);
+  await assert.rejects(imported({ entries: [entry('same'), entry('same')] }), /Duplicate/);
   assert.equal((await vault.listCredentials()).length, 1);
 });
 test('recovery restores prior encrypted snapshot without deleting current copy', async () => {

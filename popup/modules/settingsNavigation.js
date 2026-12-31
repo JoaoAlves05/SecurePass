@@ -1,13 +1,4 @@
 const $ = id => document.getElementById(id);
-const LEGACY_SECTIONS = {
-  preferencesSection: 'generalSection',
-  appearanceSection: 'generalSection',
-  dataSection: 'backupsSection',
-  recoverySection: 'backupsSection',
-  syncSection: 'advancedSection',
-  dangerSection: 'advancedSection'
-};
-
 export function attachSettingsNavigation() {
   const links = [...document.querySelectorAll('[data-settings-section]')];
   const sections = [...document.querySelectorAll('.settings-content-wrapper > .settings-section')];
@@ -21,9 +12,8 @@ export function attachSettingsNavigation() {
   let lastSection = 'generalSection';
 
   const showSection = (requested, { focus = false, replace = false } = {}) => {
-    const resolved = LEGACY_SECTIONS[requested] || requested;
-    const selected = links.find(link => link.dataset.settingsSection === resolved);
-    const id = selected ? resolved : isSidebar() ? lastSection : null;
+    const selected = links.find(link => link.dataset.settingsSection === requested);
+    const id = selected ? requested : isSidebar() ? lastSection : null;
     if (currentId) positions.set(currentId, content.scrollTop);
     currentId = id;
     if (id) lastSection = id;
@@ -65,7 +55,7 @@ export function attachSettingsNavigation() {
   });
   document.addEventListener('settings-opened', () => showSection(location.hash.slice(1), { focus: true, replace: true }));
   const followHistory = () => {
-    const requested = LEGACY_SECTIONS[location.hash.slice(1)] || location.hash.slice(1);
+    const requested = location.hash.slice(1);
     if (requested !== (currentId || 'settings')) showSection(requested, { focus: panel.getAttribute('aria-hidden') === 'false', replace: true });
   };
   window.addEventListener('popstate', followHistory);

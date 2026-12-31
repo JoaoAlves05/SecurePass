@@ -59,7 +59,7 @@ try {
   await send(page, 'INITIALIZE_VAULT', { passphrase: password });
   await send(page, 'STORE_CREDENTIAL', { entry: { id: 'mail', site: 'https://mail.example', username: 'alex@example.com', password: 'Fictional saved password' } });
   await send(page, 'DELETE_CREDENTIAL', { id: 'mail' });
-  const checkpoint = (await send(page, 'RECOVERY_STATUS')).snapshots[0];
+  const checkpoint = (await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots[0];
   await send(page, 'LOCK_VAULT'); await page.reload();
   for (const [mode, width, height, theme] of [['popup', 320, 480, 'light'], ['popup', 400, 600, 'dark'], ['tab', 1280, 800, 'light']]) {
     await page.setViewportSize({ width, height }); await page.emulateMedia({ colorScheme: theme });

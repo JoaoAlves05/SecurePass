@@ -76,7 +76,7 @@ export function attachSettingsListeners() {
   }
   $('resetSettings').addEventListener('click', async () => {
     try {
-      const result = await requestOperation({ title: 'Reset preferences', description: 'Restore appearance, generator and timeout defaults. Vault data and snapshots are preserved.', confirmLabel: 'Reset preferences' });
+      const result = await requestOperation({ title: 'Reset preferences', description: 'Restore appearance, generator and timeout defaults. Vault data and checkpoints are preserved.', confirmLabel: 'Reset preferences' });
       if (!result) return;
       state.settings = { ...DEFAULT_SETTINGS }; await scheduleSettingsSave();
     } catch (error) { showToast(error.message, 'error'); }

@@ -40,7 +40,7 @@ try {
   await send(page, 'INITIALIZE_VAULT', { passphrase: PASS });
   for (const id of ['mail', 'bank', 'work']) await send(page, 'STORE_CREDENTIAL', { entry: entry(id) });
   await send(page, 'DELETE_CREDENTIAL', { id: 'mail' });
-  const point = (await send(page, 'RECOVERY_STATUS')).snapshots[0];
+  const point = (await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots[0];
   await send(page, 'UPDATE_CREDENTIAL', { id: 'work', updates: { password: 'New unrelated work password' } });
   await page.reload();
   const card = page.locator(`[data-checkpoint-id="${point.id}"]`);
@@ -131,13 +131,13 @@ try {
   await page.locator('#operation-password').fill(OLD); await page.locator('#operationConfirm').click(); await idle(page);
   await page.locator('#checkpointReview').waitFor({ state: 'visible' }); await idle(page);
   await page.locator('#checkpointReviewBack').click();
-  const idsBeforeRotation = (await send(page, 'RECOVERY_STATUS')).snapshots.map(item => item.id);
+  const idsBeforeRotation = (await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots.map(item => item.id);
   await page.locator('[data-settings-section="securitySection"]').click();
   await page.locator('#changeMasterKeyBtn').click(); await page.locator('#currentMaster').fill(PASS);
   await page.locator('#masterIdentityForm [type="submit"]').click(); await page.locator('#masterForm').waitFor({ state: 'visible' });
   await page.locator('#nextMaster').fill(NEXT); await page.locator('#confirmNextMaster').fill(NEXT);
   await page.locator('#masterForm [type="submit"]').click(); await page.locator('#masterChangeSuccess').waitFor({ state: 'visible' });
-  assert.deepEqual((await send(page, 'RECOVERY_STATUS')).snapshots.map(item => item.id), idsBeforeRotation);
+  assert.deepEqual((await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots.map(item => item.id), idsBeforeRotation);
   await send(page, 'LOCK_VAULT'); await send(page, 'UNLOCK_VAULT', { passphrase: NEXT });
   // Verify both popup themes, short layouts and privacy of locked cards.
   await page.setViewportSize({ width: 400, height: 650 }); await page.goto(`${base}#backupsSection`); await page.locator('#openSettings').click();
@@ -185,7 +185,7 @@ try {
   await page.locator('#operation-password').fill('Wrong current password'); await page.locator('#operationConfirm').click();
   await page.locator('#operationError').waitFor({ state: 'visible' });
   await page.locator('#operation-password').fill(NEXT); await page.locator('#operationConfirm').click(); await idle(page);
-  assert.equal((await send(page, 'RECOVERY_STATUS')).snapshots.length, 0);
+  assert.equal((await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots.length, 0);
   assert.deepEqual((await send(page, 'LIST_CREDENTIALS')).entries, beforeClear);
   // Matching content offers no destructive action; larger comparisons are paginated/searchable.
   async function seedReviewFixture(count) {
