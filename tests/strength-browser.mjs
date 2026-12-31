@@ -13,6 +13,8 @@ const OTHER_WEAK = 'portugalcampeao2026';
 const STRONG = 'kW7!pZ2#mQ9$vB4&nH6*jL8?';
 const BLOCKED = 'SecurePass2026!!!!';
 const BACKUP = 'Fictional backup password 9!';
+// Matches the lifetime in src/vault/masterAuthorization.js.
+const AUTHORIZATION_MS = 2 * 60 * 1000;
 
 const server = http.createServer((request, response) => { response.setHeader('Content-Type', 'text/html'); response.end('<!doctype html><form><input name="username"><input type="password" id="password"></form>'); });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -159,6 +161,40 @@ async function scenario(mode, extension) {
       submit: submitDialog, warning: dialogError, done: () => initialized()
     });
     assert.equal((await send('LIST_CREDENTIALS')).entries.length, 1, 'the backup was imported');
+
+    // After a refusal the same dialog accepts another password and finishes the import.
+    await erase(); await settings('backupsSection');
+    await page.locator('#importVaultFile').setInputFiles(file);
+    await page.locator('#operation-backupPassword').fill(BACKUP); await submitDialog();
+    await page.locator('#operation-masterPassword').waitFor();
+    for (const value of [BLOCKED, STRONG]) {
+      await page.locator('#operation-masterPassword').fill(value); await page.locator('#operation-confirmation').fill(value);
+      await submitDialog();
+      if (value === BLOCKED) assert.match(await message(dialogError), /name SecurePass/);
+    }
+    await until(initialized, 'import finishes in the same dialog');
+    assert.equal((await send('LIST_CREDENTIALS')).entries.length, 1);
+
+    if (mode === 'hung') {
+      await erase();
+      assert.equal((await send('INITIALIZE_VAULT', { passphrase: STRONG })).ok, true);
+      const timed = await context.newPage();
+      await timed.clock.install();
+      await timed.goto(`${base}/popup/popup.html`);
+      await timed.locator('#openSettings').click(); await timed.locator('[data-settings-section="securitySection"]').click();
+      await timed.locator('#changeMasterKeyBtn').click(); await timed.locator('#currentMaster').fill(STRONG);
+      await timed.locator('#masterIdentityForm [type="submit"]').click(); await timed.locator('#masterForm').waitFor();
+      await timed.clock.fastForward(AUTHORIZATION_MS - 1000);
+      await timed.locator('#nextMaster').fill(WEAK); await timed.locator('#confirmNextMaster').fill(WEAK);
+      await timed.locator('#masterForm [type="submit"]').click();
+      await timed.clock.runFor(5000);
+      await timed.locator('#masterIdentityForm').waitFor();
+      assert.match(await timed.locator('#masterChangeError').textContent(), /confirmation expired/);
+      assert.equal(await timed.locator('#currentMaster').isEnabled(), true, 'the expired form must not stay busy');
+      assert.equal(await timed.locator('#masterIdentityForm [type="submit"]').isEnabled(), true);
+      await timed.close();
+      console.log('  hung: confirmation expiring during the check passed');
+    }
 
     await open(); await page.locator('#tab-tester').click();
     const verdict = page.locator('#strengthVerdict');

@@ -59,7 +59,8 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.```
+SOFTWARE.
+```
 
 ## Word lists (`wordlists.js`, `long-common-passwords.js`)
 
@@ -69,7 +70,7 @@ English Wikipedia and Portuguese Wikipedia lists are also cut to their first 10,
 
 | List | Source | Terms |
 |---|---|---|
-| `passwords` (also `long-common-passwords.js`) | Mark Burnett's ten million passwords release, https://medium.com/xato-security/today-i-am-releasing-ten-million-passwords-b6278bbe7495, processed by zxcvbn-ts | The author states that the data set is released to the public domain. The legal effect may vary by jurisdiction. |
+| `passwords` (also `long-common-passwords.js`) | Mark Burnett's ten million passwords release, https://medium.com/xato-security/today-i-am-releasing-ten-million-passwords-b6278bbe7495, processed by zxcvbn-ts | As reported by zxcvbn-ts, the author states that the data set is released to the public domain (the original article could not be read). The legal effect may vary by jurisdiction. |
 | `enCommon`, `ptCommon` | FrequencyWords by Hermit Dave, 2018 lists built from OpenSubtitles, https://github.com/hermitdave/FrequencyWords | CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/ |
 | `enWiki`, `ptWiki` | Word frequencies from English and Portuguese Wikipedia text by its contributors, https://dumps.wikimedia.org/, processed by zxcvbn-ts (the lists date from 2021 and 2022) | CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/ |
 | `enNames` | random-name by Dominic Tarr, https://github.com/dominictarr/random-name, taken from Gary Ward's public-domain Moby word lists | MIT, text below |

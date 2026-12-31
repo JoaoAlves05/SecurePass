@@ -141,7 +141,9 @@ export function attachMasterPasswordListeners() {
     const expected = version;
     setBusy(true);
     const warning = await gate.check(next);
-    if (expected !== version || !authorization) return;
+    if (expected !== version) return;
+    // The confirmation ran out while waiting; its timer already showed why.
+    if (!authorization) { setBusy(false); return; }
     if (warning) { setBusy(false); report(warning); $('nextMaster').focus(); return; }
     setBusy(true, true);
     clearTimeout(expiryTimer);
