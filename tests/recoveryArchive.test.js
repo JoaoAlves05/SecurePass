@@ -8,9 +8,9 @@ const b64 = size => Buffer.alloc(size).toString('base64');
 const record = (revision = 'first', extra = {}) => ({ kind: 'securepass-vault', version: 2, vaultId: 'vault', revision, parents: [], keyEpoch: 'epoch', updatedAt: '2026-01-01T00:00:00.000Z', kdf: { name: 'PBKDF2', iterations: 600000, salt: b64(16) }, wrappedKey: { iv: b64(12), ciphertext: b64(48) }, data: { iv: b64(12), ciphertext: b64(16) }, ...extra });
 const archive = (snapshots = [record()], sync = []) => ({ kind: 'securepass-encrypted-recovery', version: 1, snapshots, sync });
 const blob = data => new Blob([JSON.stringify(data)]);
-test('inventory preserves source ordering and selects by immutable digest identity after public metadata is reordered', async () => {
+test('inventory keeps file order and selects by immutable digest identity after public metadata is reordered', async () => {
   const a = record('local'); const b = record('remote');
-  const input = new Blob([`{"sync":[${JSON.stringify(b)}],"version":1,"snapshots":[${JSON.stringify(a)}],"kind":"securepass-encrypted-recovery"}`]);
+  const input = new Blob([`{"sync":[],"version":1,"snapshots":[${JSON.stringify(a)},${JSON.stringify(b)}],"kind":"securepass-encrypted-recovery"}`]);
   const inventory = await scanRecoveryArchive(input);
   assert.deepEqual(inventory.snapshots.map(item => item.revision), ['local', 'remote']);
   const selected = inventory.snapshots[1].id; inventory.snapshots.reverse(); inventory.snapshots[0].revision = 'changed display';
@@ -93,4 +93,10 @@ test('abort before or during inventory and after inventory prevents reading or r
   await assert.rejects(scanRecoveryArchive(file, { signal: during.signal }), { name: 'AbortError' });
   const after = new AbortController(); const inventory = await scanRecoveryArchive(input, { signal: after.signal }); after.abort();
   await assert.rejects(inventory.readSnapshot(inventory.snapshots[0].id), { name: 'AbortError' });
+});
+test('files without a sync list are read; a list that holds copies is refused', async () => {
+  const current = { kind: 'securepass-encrypted-recovery', version: 1, snapshots: [record()] };
+  assert.equal((await scanRecoveryArchive(blob(current))).snapshots.length, 1);
+  await assert.rejects(scanRecoveryArchive(blob(archive([record()], [record('remote')]))), /Chrome Sync copies/);
+  await assert.rejects(scanRecoveryArchive(blob({ kind: 'securepass-encrypted-recovery', version: 1, sync: [] })), /not valid JSON/);
 });

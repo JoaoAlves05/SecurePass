@@ -11,7 +11,6 @@ import { attachVaultUnlockListeners } from './modules/vaultUnlock.js';
 import { attachDataListeners } from './modules/dataManagement.js';
 import { refreshCandidates, attachCandidateListeners } from './modules/candidates.js';
 import { attachManagementListeners } from './modules/management.js';
-import { attachSyncListeners } from './modules/sync.js';
 import { attachMasterPasswordListeners } from './modules/masterPassword.js';
 import { attachSettingsNavigation } from './modules/settingsNavigation.js';
 
@@ -29,7 +28,7 @@ async function initialise() {
   initialiseSettings(response);
   applyTheme(state.settings.theme); watchSystemTheme(() => state.settings.theme);
   document.addEventListener('vault-entries-changed', renderEntries);
-  attachCandidateListeners(); attachUIListeners(); attachVaultUnlockListeners(); attachGeneratorListeners(); attachTesterListeners(); attachSettingsListeners(); attachBiometricListeners(); attachDataListeners(); attachSyncListeners(); attachManagementListeners(); attachSettingsNavigation(); attachMasterPasswordListeners();
+  attachCandidateListeners(); attachUIListeners(); attachVaultUnlockListeners(); attachGeneratorListeners(); attachTesterListeners(); attachSettingsListeners(); attachBiometricListeners(); attachDataListeners(); attachManagementListeners(); attachSettingsNavigation(); attachMasterPasswordListeners();
   $('addEntry').addEventListener('click', () => openEntryModal());
   $('lockVault').addEventListener('click', () => lockVault(true));
   $('vaultSearch').addEventListener('input', event => { state.filter = event.target.value; renderEntries(); resetInactivityTimer(); });
@@ -60,7 +59,7 @@ async function initialise() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshState().catch(() => clearSensitiveUI()); });
   let refreshing = false;
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && (changes.settings || changes.syncStatus || changes.syncRecovery) && !refreshing) {
+    if (area === 'local' && changes.settings && !refreshing) {
       refreshing = true;
       setTimeout(async () => {
         try { const current = await sendMessage('LOAD_SETTINGS'); if (current.ok) { initialiseSettings(current); applyTheme(state.settings.theme); syncSettingsView(); } document.dispatchEvent(new CustomEvent('management-refresh')); await refreshState(); }

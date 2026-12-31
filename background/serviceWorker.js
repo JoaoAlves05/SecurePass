@@ -7,7 +7,7 @@ import { lockVault, onVaultLock, vaultStatus } from '../src/cryptoVault.js';
 import { clearRequests, expireRequests, closeRequestsForTab } from '../src/autofill/requests.js';
 import { clearCandidates, listCandidates } from '../src/autofill/candidates.js';
 import { cancelCeremonies, expireCeremonies } from '../src/biometric/service.js';
-import { retryPendingSync } from '../src/vault/retry.js';
+import { reconcileLocalRecovery } from '../src/vault/recovery.js';
 import { removeStorage } from '../src/utils/storage.js';
 import { cancelMasterAuthorization } from '../src/vault/masterAuthorization.js';
 import { clearCheckpointPreviews } from '../src/vault/checkpoints.js';
@@ -18,10 +18,8 @@ const handlers = new Map([...vaultHandlers, ...biometricHandlers, ...utilHandler
 const ready = Promise.all(['local', 'sync', 'session'].map(area => chrome.storage[area].setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })))
   .then(() => Promise.all([removeStorage('session', 'biometricSessionPassphrase'), removeStorage('local', 'securepassTrustedDeviceKey')]));
 
-ready.then(async () => {
-  await chrome.alarms.create('syncOutboxRetry', { periodInMinutes: 1 });
-  await retryPendingSync();
-}).catch(() => {});
+// A restore interrupted by a worker stop finishes here. An interrupted erasure stays pending until the user repeats it.
+ready.then(reconcileLocalRecovery).catch(() => {});
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message?.target === 'offscreen') return; // Only the offscreen document responds to its protocol.
@@ -50,7 +48,6 @@ onVaultLock(() => {
   return cleanup;
 });
 chrome.alarms.onAlarm.addListener(alarm => {
-  if (alarm.name === 'syncOutboxRetry') retryPendingSync().catch(() => {});
   if (alarm.name === 'authRequestCleanup') expireRequests().catch(() => {});
   if (alarm.name === 'webauthnCleanup') expireCeremonies().catch(() => {});
   if (alarm.name === 'candidateCleanup') listCandidates().catch(() => {});

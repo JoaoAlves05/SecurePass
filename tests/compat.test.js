@@ -162,28 +162,20 @@ for (const [name, password] of [['backup-encrypted.json', BACKUP], ['backup-plai
   });
 }
 
-test('recovery-archive.json: both the snapshots and the sync lists are still read and restorable', async () => {
+test('recovery-archive.json: a file holding Chrome Sync copies is refused and changes nothing', async () => {
+  await vault.initializeVault(MASTER);
+  const before = await stored(); const history = await storage.readRecoveryRecords();
   const data = await fixture('recovery-archive.json');
-  const archive = await scanRecoveryArchive(new Blob([JSON.stringify(data)]));
-  assert.equal(archive.snapshots.length, 2);
-  assert.equal(archive.issues, 0);
-  const records = await Promise.all(archive.snapshots.map(item => archive.readSnapshot(item.id)));
-  await restoreExternalRecord(records[0], MASTER, null);
-  await vault.lockVault(); await vault.unlockVault(MASTER);
-  assert.deepEqual(ids(await vault.listCredentials()), ['alpha', 'gone', 'unicode']);
-  await vault.lockVault(); resetStorage();
-  await restoreExternalRecord(records[1], PREVIOUS, null);
-  await vault.lockVault(); await vault.unlockVault(PREVIOUS);
-  assert.deepEqual(ids(await vault.listCredentials()), ['synced']);
+  await assert.rejects(scanRecoveryArchive(new Blob([JSON.stringify(data)])), /Chrome Sync copies/);
+  assert.deepEqual(await stored(), before);
+  assert.deepEqual(await storage.readRecoveryRecords(), history);
 });
 
-test('archived Sync copies kept in local storage can still be listed and exported', async () => {
-  const { sync } = await fixture('recovery-archive.json');
-  areas.local.syncRecovery = structuredClone(sync);
-  const { exportRecoverySnapshot, recoveryExportInventory } = await import('../src/vault/recoveryExport.js');
-  const { snapshots, issues } = await recoveryExportInventory();
-  assert.deepEqual(issues, []);
-  const [archived] = snapshots.filter(item => item.source === 'Archived Sync');
-  const { data } = await exportRecoverySnapshot(archived);
-  assert.deepEqual(data.snapshots, sync);
+test('recovery files written by the previous version, with an empty sync list, are still restorable', async () => {
+  const data = { ...await fixture('recovery-archive.json'), sync: [] };
+  const archive = await scanRecoveryArchive(new Blob([JSON.stringify(data)]));
+  assert.equal(archive.snapshots.length, 1);
+  await restoreExternalRecord(await archive.readSnapshot(archive.snapshots[0].id), MASTER, null);
+  await vault.lockVault(); await vault.unlockVault(MASTER);
+  assert.deepEqual(ids(await vault.listCredentials()), ['alpha', 'gone', 'unicode']);
 });

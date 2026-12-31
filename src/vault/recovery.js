@@ -1,7 +1,6 @@
 import { withVaultOperation } from './queue.js';
 import { createRecord, decryptRecord, encryptEntries, validateRecord } from './crypto.js';
 import { validateMaster } from '../validation.js';
-import { loadSettings, saveSettings } from '../settings.js';
 import { writeLocalVaultRecordRaw, readLocalVaultRecordRaw, recordRevision, getStorage, removeStorage, clearStorage, deleteIndexedDb, setStorage } from '../utils/storage.js';
 import { clearHibpCache } from '../hibp.js';
 import * as session from './session.js';
@@ -12,9 +11,8 @@ export async function finishLocalRecovery() {
   if (!pending) return;
   if (pending.operation === 'erase') throw new Error('Local erasure was interrupted. Repeat Delete local SecurePass data to finish.');
   await publicationStore.disable();
-  await saveSettings({ ...await loadSettings(), useSync: false }, { allowSyncChange: true });
-  await removeStorage('local', [...(pending.preserveBiometric ? [] : ['securepassBiometric']), 'syncStatus', 'syncRetryState']);
-  // Keep publication suppressed until every cleanup step has completed.
+  await removeStorage('local', [...(pending.preserveBiometric ? [] : ['securepassBiometric'])]);
+  // The marker stays until every cleanup step has completed.
   await removeStorage('local', 'localRestorePending');
 }
 export function reconcileLocalRecovery() {
@@ -22,7 +20,7 @@ export function reconcileLocalRecovery() {
 }
 export async function commitLocalRecovery(next, entries, expectedRecord, epoch) {
   session.assertGeneration(epoch);
-  // This durable safety marker suppresses publication even if a later storage write fails.
+  // This durable safety marker lets startup finish the restore if a later storage write fails.
   await setStorage('local', { localRestorePending: { revision: next.record.revision, preserveBiometric: Boolean(expectedRecord && expectedRecord.keyEpoch === next.record.keyEpoch) } });
   session.assertGeneration(epoch);
   await writeLocalVaultRecordRaw(next.record, recordRevision(expectedRecord), { suspendDrive: true });
@@ -52,7 +50,7 @@ export function wipeDevice(passphrase, { force = false, confirmation } = {}) {
       else throw new Error('No current vault can verify this password. Choose erase without unlocking and type ERASE THIS DEVICE.');
     }
     session.assertGeneration(epoch);
-    // A failed deletion must not allow remaining preferences to reconnect a remote vault.
+    // A failed deletion leaves the marker so the erasure can be repeated.
     await setStorage('local', { localRestorePending: { operation: 'erase' } });
     await session.revokeSession();
     await clearHibpCache();

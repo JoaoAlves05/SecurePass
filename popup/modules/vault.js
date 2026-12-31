@@ -236,7 +236,6 @@ export async function refreshVaultEntries() {
     return;
   }
   state.entries = response.entries || [];
-  const warning = document.getElementById('vaultSyncStatus'); warning.hidden = !response.syncPending; warning.textContent = response.syncPending ? `Saved locally. Sync pending: ${response.syncError}` : '';
   renderEntries();
 }
 

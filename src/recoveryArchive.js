@@ -93,6 +93,7 @@ export async function scanRecoveryArchive(file, { signal } = {}) {
       } else version = value;
     } else {
       await cursor.expect(91);
+      if (key === 'sync' && await cursor.peek() !== 93) throw new Error('This recovery file holds Chrome Sync copies, which SecurePass no longer reads. Your vault was not changed.');
       while (await cursor.peek() !== 93) {
         if (++count > MAX_RECOVERY_SNAPSHOTS) throw new Error('Choose an archive with at most 100 snapshots.');
         const value = await cursor.value(MAX_IMPORT_BYTES); const record = parse(value.bytes);
@@ -100,7 +101,7 @@ export async function scanRecoveryArchive(file, { signal } = {}) {
         try { validateRecord(record); } catch { issues++; valid = false; }
         if (valid) {
           const hash = await digest(value.bytes); abort(signal);
-          records.push({ id: `${key}:${count}:${hash}`, hash, start: value.start, end: value.end, revision: typeof record.revision === 'string' && /^[\w-]{1,64}$/.test(record.revision) ? record.revision : undefined, updatedAt: typeof record.updatedAt === 'string' && record.updatedAt.length <= 64 && Number.isFinite(Date.parse(record.updatedAt)) ? record.updatedAt : undefined, collection: key });
+          records.push({ id: `${key}:${count}:${hash}`, hash, start: value.start, end: value.end, revision: typeof record.revision === 'string' && /^[\w-]{1,64}$/.test(record.revision) ? record.revision : undefined, updatedAt: typeof record.updatedAt === 'string' && record.updatedAt.length <= 64 && Number.isFinite(Date.parse(record.updatedAt)) ? record.updatedAt : undefined });
         }
         if (await cursor.peek() === 93) break;
         await cursor.expect(44);
@@ -113,13 +114,12 @@ export async function scanRecoveryArchive(file, { signal } = {}) {
     if (await cursor.peek() === 125) throw invalid();
   }
   await cursor.expect(125); await cursor.skip();
-  if (await cursor.peek() !== undefined || keys.size !== 4 || kind !== 'securepass-encrypted-recovery' || version !== 1) throw invalid();
+  if (await cursor.peek() !== undefined || !keys.has('snapshots') || kind !== 'securepass-encrypted-recovery' || version !== 1) throw invalid();
   abort(signal);
   if (!records.length) throw new Error('This archive has no readable encrypted snapshots. Your vault was not changed.');
-  records.sort((a, b) => (a.collection === 'snapshots' ? 0 : 1) - (b.collection === 'snapshots' ? 0 : 1) || a.start - b.start);
   return {
     kind: 'recovery', issues,
-    snapshots: records.map(({ id, revision, updatedAt, collection }) => ({ id, revision, updatedAt, collection })),
+    snapshots: records.map(({ id, revision, updatedAt }) => ({ id, revision, updatedAt })),
     async readSnapshot(id) {
       abort(signal);
       const selected = records.find(record => record.id === id);

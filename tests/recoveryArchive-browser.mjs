@@ -60,7 +60,6 @@ try {
   assert.equal((await send('VAULT_STATUS')).status.revision, before);
   await page.locator('#operationDialog input[name="password"]').fill(VERSION); await confirm(); await idle();
   const entries = (await send('LIST_CREDENTIALS')).entries; assert.deepEqual(entries.map(entry => entry.id), ['selected']);
-  assert.equal((await send('LOAD_SETTINGS')).settings.useSync, false);
   await send('LOCK_VAULT'); assert.equal((await send('UNLOCK_VAULT', { passphrase: VERSION })).ok, false);
   assert.equal((await send('UNLOCK_VAULT', { passphrase: CURRENT })).ok, true);
   const metrics = await page.evaluate(() => archiveReadMetrics); assert.equal(metrics.wholeReads, 0); assert.ok(metrics.largestSlice <= 64 * 1024);

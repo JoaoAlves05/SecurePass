@@ -116,7 +116,7 @@ export async function reviewCheckpoint(selected, options = {}) {
   const expected = ++generation;
   if (!await ensureVaultAccessible('Unlock to review this checkpoint.')) return;
   if (expected !== generation) return;
-  let latest = (await checked('RECOVERY_ARCHIVE_STATUS')).snapshots.find(item => item.id === selected.id && item.source === 'Local');
+  let latest = (await checked('RECOVERY_ARCHIVE_STATUS')).snapshots.find(item => item.id === selected.id);
   if (!latest) throw new Error('This checkpoint is no longer available. Return to the saved checkpoints.');
   if (latest.needsPassword) {
     const unlocked = await unlockOlder(latest);
@@ -182,7 +182,7 @@ async function recoverEntry(current, entry) {
           layout: 'checkpoint', title: entry.change === 'missing' ? 'Recover deleted entry' : 'Restore saved entry',
           description: 'Only this entry changes. Other entries stay the same.',
           details: [{ label: 'Website', value: entry.site }, { label: 'Account', value: entry.username || 'No username' }, ...(entry.change === 'changed' ? [{ label: 'Restore', value: changedFields(entry) }] : [])],
-          notice: { text: 'Current contents saved in a checkpoint. Your Sync setting stays the same.' },
+          notice: { text: 'Current contents saved in a checkpoint.' },
           confirmLabel: entry.change === 'missing' ? 'Recover entry' : 'Restore saved details', busyLabel: 'Recovering…',
           submit: () => submitRecovery(current, 'entry', entry.id)
         });
@@ -222,7 +222,7 @@ async function restoreWhole(current) {
             layout: 'checkpoint', title: 'Restore whole vault',
             description: 'Replace all entries. Your master password and biometrics stay the same.',
             details: [{ label: 'Restore', value: entryCount(preview.count) }, { label: 'To remove', value: entryCount(preview.newer), danger: preview.newer > 0 }],
-            notice: { text: 'Current contents kept in a checkpoint. Sync turns off; remote copies stay unchanged.' },
+            notice: { text: 'Current contents kept in a checkpoint.' },
             confirmLabel: 'Restore vault', busyLabel: 'Restoring…', danger: true,
             submit: () => submitRecovery(current, 'vault')
           });
@@ -234,7 +234,7 @@ async function restoreWhole(current) {
     });
     if (result && review === current) {
       closeReview(true);
-      showToast(result.unchanged ? 'Your vault contents are unchanged.' : 'Vault contents restored. Your master password is unchanged; Sync is off.', 'success');
+      showToast(result.unchanged ? 'Your vault contents are unchanged.' : 'Vault contents restored. Your master password is unchanged.', 'success');
     }
   } catch (error) { warn(current, error.message); }
   finally { if (review === current) { setBusy(current, false); (current.stale ? $('checkpointReviewRefresh') : $('checkpointReviewFullRestore')).focus({ preventScroll: true }); checkFreshness(); } }

@@ -157,39 +157,14 @@ try {
   await upload(page, modified); await title(page, 'Unlock your backup'); await fill(page, 'backupPassword', BACKUP); await submit(page); await title(page, 'Confirm import'); await submit(page);
   await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
   const entries = (await send(page, 'LIST_CREDENTIALS')).entries; assert.equal(entries.length, 3); assert.equal(entries.find(e => e.password === 'Second fictional credential').notes.length, 4096);
-  await send(page, 'SET_SYNC_MODE_SAFE', { targetUseSync: true }); await send(page, 'UNLOCK_VAULT', { passphrase: PASS });
-  const selected = (await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots.find(item => item.source === 'Local' && item.count > 0 && (item.missing || item.changed || item.newer));
+  await send(page, 'UNLOCK_VAULT', { passphrase: PASS });
+  const selected = (await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots.find(item => item.count > 0 && (item.missing || item.changed || item.newer));
   assert.ok(selected, 'A checkpoint with different contents is available.');
   await section(page, 'backupsSection');
   await page.locator(`[data-snapshot-id="${selected.id}"][data-snapshot-action="review"]`).click(); await page.locator('#checkpointReviewFullRestore').click(); await title(page, 'Restore whole vault');
   assert.equal(await page.locator('#operationFields input[type="password"]').count(), 0);
   assert.match(await page.locator('#operationDescription').textContent(), /master password.*stay the same/);
   await submit(page);
-  await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#syncToggle').checked && document.querySelector('#syncStatus').textContent.startsWith('Automatic sending is off.'));
-  assert.equal((await send(page, 'LOAD_SETTINGS')).settings.useSync, false);
-  assert.equal(await page.locator('#retrySync').isDisabled(), true);
-  await section(page, 'advancedSection');
-  await worker.evaluate(() => {
-    globalThis.reviewOriginalSyncGet = chrome.storage.sync.get;
-    chrome.storage.sync.get = () => { throw new Error('Disposable remote storage outage'); };
-  });
-  try {
-    await page.locator('#refreshSync').click();
-    await page.waitForFunction(() => !document.querySelector('#managementActivity').textContent && document.querySelector('#syncStatus').textContent.includes('Could not inspect remote copies'));
-    assert.equal(await page.locator('#remoteVersionReview').isVisible(), false);
-    assert.ok(await page.locator('[data-snapshot-action="export"]').count());
-  } finally {
-    await worker.evaluate(() => { chrome.storage.sync.get = globalThis.reviewOriginalSyncGet; delete globalThis.reviewOriginalSyncGet; });
-  }
-  await page.locator('#refreshSync').click();
-  await page.locator('#syncVersions:not([disabled])').waitFor();
-  await page.waitForFunction(() => !document.querySelector('#managementActivity').textContent);
-  await page.locator('#downloadSync').click(); await title(page, 'Unlock Chrome Sync copy');
-  await page.locator('#operationCancel').click();
-  await page.waitForFunction(() => !document.querySelector('#managementActivity').textContent);
-  await page.locator('#mergeSync').click(); await title(page, 'Unlock Chrome Sync copy');
-  await fill(page, 'password', PASS); await submit(page);
-  await title(page, 'Combine into the local vault'); await submit(page);
   await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
   await section(page, 'backupsSection');
   await page.locator('#exportVault').click();
@@ -226,9 +201,6 @@ try {
   assert.equal(snapshotData.kind, 'securepass-encrypted-recovery');
   assert.equal(snapshotData.snapshots.length, 1);
   await page.waitForFunction(() => !document.querySelector('#managementActivity').textContent);
-  await page.evaluate(data => chrome.storage.local.set({ syncRecovery: data.snapshots }), snapshotData);
-  const uniqueVersions = new Set((await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots.map(item => `${item.source}:${item.id}`)).size;
-  await page.waitForFunction(count => document.querySelectorAll('[data-snapshot-action="export"]').length === count, uniqueVersions);
   const beforeReset = (await send(page, 'LIST_CREDENTIALS')).entries;
   await section(page, 'generalSection');
   await page.locator('#resetSettings').click(); await title(page, 'Reset preferences');
@@ -237,7 +209,7 @@ try {
   await page.locator('#resetSettings').click(); await title(page, 'Reset preferences'); await submit(page);
   await page.waitForFunction(() => document.querySelector('#settingsSaveStatus').textContent === 'Preferences saved');
   const reset = (await send(page, 'LOAD_SETTINGS')).settings;
-  assert.equal(reset.theme, 'system'); assert.equal(reset.vaultTimeout, 15); assert.equal(reset.useSync, false);
+  assert.equal(reset.theme, 'system'); assert.equal(reset.vaultTimeout, 15);
   assert.deepEqual((await send(page, 'LIST_CREDENTIALS')).entries, beforeReset);
   await page.evaluate(() => chrome.storage.local.set({ hibpCache: { ABCDE: { payload: 'F'.repeat(35) + ':0', timestamp: Date.now() } } }));
   await section(page, 'advancedSection');
@@ -276,18 +248,10 @@ try {
   await fill(page, 'password', PASS); await fill(page, 'confirmation', PASS); await submit(page);
   await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
   assert.equal((await send(page, 'VAULT_STATUS')).status.unlocked, true);
-  await page.evaluate(data => chrome.storage.local.set({ syncRecovery: data.snapshots }), snapshotData);
-  await section(page, 'backupsSection');
-  await page.locator('.snapshot-item').filter({ hasText: 'Archived Chrome Sync' }).getByRole('button', { name: /^Restore/ }).click();
+  await upload(page, snapshotData); await title(page, 'Choose a recovery snapshot'); await submit(page);
   await title(page, 'Restore saved version'); await fill(page, 'password', PASS); await submit(page);
   await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
-  const restoredArchive = (await send(page, 'LIST_CREDENTIALS')).entries;
-  assert.ok(restoredArchive.length > 0);
-  await section(page, 'advancedSection');
-  await page.locator('#clearSyncArchive').click(); await title(page, 'Clear archived Sync copies');
-  await fill(page, 'password', PASS); await submit(page);
-  await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent && document.querySelector('#clearSyncArchive').hidden);
-  assert.deepEqual((await send(page, 'LIST_CREDENTIALS')).entries, restoredArchive);
+  assert.ok((await send(page, 'LIST_CREDENTIALS')).entries.length > 0);
   await section(page, 'securitySection');
   await send(page, 'LOCK_VAULT');
   assert.equal((await send(page, 'VAULT_STATUS')).status.unlocked, false);
@@ -346,6 +310,9 @@ try {
   assert.equal(await page.locator('#settingsNavigation').isVisible(), true);
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement === document.querySelector('#openSettings'));
+  // The sections are short, so the scroll position is checked in a low window.
+  const tallViewport = page.viewportSize();
+  await page.setViewportSize({ width: tallViewport.width, height: 320 });
   await page.locator('#openSettings').click();
   await section(page, 'advancedSection');
   await page.locator('.settings-scroll-container').evaluate(el => { el.scrollTop = 150; });
@@ -361,6 +328,7 @@ try {
   await page.goForward();
   await page.waitForFunction(() => document.querySelector('#settingsTitle').textContent === 'Advanced');
   await page.waitForFunction(top => document.querySelector('.settings-scroll-container').scrollTop === top, previousScroll);
+  await page.setViewportSize(tallViewport);
   await section(page, 'securitySection');
   await screenshot(page, 'settings-popup');
   // Exercise the integrated popup flow with an actual Chromium virtual PRF authenticator.

@@ -21,7 +21,7 @@ export function initialiseSettings(response) {
 }
 export function scheduleSettingsSave() {
   const snapshot = structuredClone(state.settings); const patch = {};
-  for (const key of Object.keys(DEFAULT_SETTINGS)) if (key !== 'useSync' && snapshot[key] !== lastQueued?.[key]) patch[key] = snapshot[key];
+  for (const key of Object.keys(DEFAULT_SETTINGS)) if (snapshot[key] !== lastQueued?.[key]) patch[key] = snapshot[key];
   lastQueued = snapshot; if (!Object.keys(patch).length) return saving;
   const ticket = ++sequence;
   setSaveStatus('Saving preferences…', 'saving');
@@ -49,7 +49,6 @@ export function syncSettingsView() {
   document.querySelectorAll('input[name="appearanceTheme"]').forEach(input => { input.checked = input.value === state.settings.theme; });
   $('autoLockRange').value = state.settings.vaultTimeout; updateRangeLabel('autoLockRange', state.settings.vaultTimeout);
   $('clipboardRange').value = state.settings.clipboardTimeout; updateRangeLabel('clipboardRange', state.settings.clipboardTimeout);
-  $('syncToggle').checked = state.settings.useSync;
 }
 export function attachSettingsListeners() {
   const refreshCache = async () => {
@@ -77,9 +76,9 @@ export function attachSettingsListeners() {
   }
   $('resetSettings').addEventListener('click', async () => {
     try {
-      const result = await requestOperation({ title: 'Reset preferences', description: 'Restore appearance, generator and timeout defaults. Vault data, snapshots and the current Sync mode are preserved.', confirmLabel: 'Reset preferences' });
+      const result = await requestOperation({ title: 'Reset preferences', description: 'Restore appearance, generator and timeout defaults. Vault data and snapshots are preserved.', confirmLabel: 'Reset preferences' });
       if (!result) return;
-      state.settings = { ...DEFAULT_SETTINGS, useSync: state.settings.useSync }; await scheduleSettingsSave();
+      state.settings = { ...DEFAULT_SETTINGS }; await scheduleSettingsSave();
     } catch (error) { showToast(error.message, 'error'); }
   });
 }

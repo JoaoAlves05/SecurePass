@@ -7,7 +7,6 @@ const vault = await import('../src/cryptoVault.js');
 const history = await import('../src/vault/checkpoints.js');
 const storage = await import('../src/utils/storage.js');
 const crypt = await import('../src/vault/crypto.js');
-const { loadSettings } = await import('../src/settings.js');
 const { restoreExternalRecord } = await import('../src/vault/recovery.js');
 const { authorizeMessage } = await import('../src/security/messages.js');
 const PASS = 'Disposable current master 123!';
@@ -46,13 +45,11 @@ test('rotation atomically re-protects existing checkpoints without adding a stat
   await assert.rejects(vault.unlockVault(PASS));
 });
 
-test('saving unchanged entry contents and changing Sync metadata do not consume checkpoints', async () => {
+test('saving unchanged entry contents does not consume checkpoints', async () => {
   await vault.storeCredential(entry('a'));
   const before = await storage.readRecoveryRecords(); const revision = (await vault.vaultStatus()).revision;
   await vault.updateCredential('a', { password: entry('a').password });
   assert.equal((await vault.vaultStatus()).revision, revision);
-  assert.deepEqual(await storage.readRecoveryRecords(), before);
-  await vault.changeSyncMode(true); await vault.unlockVault(PASS);
   assert.deepEqual(await storage.readRecoveryRecords(), before);
 });
 
@@ -100,7 +97,6 @@ test('full restore retains the current password, key and biometric setup; curren
   assert.deepEqual(after.wrappedKey, before.wrappedKey);
   assert.equal(areas.local.securepassBiometric.keyEpoch, before.keyEpoch);
   assert.equal((await crypt.decryptRecord((await storage.readRecoveryRecords())[0], PASS)).entries.length, 2);
-  assert.equal((await loadSettings()).useSync, false);
 });
 
 test('full restore requires authentication within five minutes, even while the vault remains unlocked', async () => {
@@ -197,22 +193,19 @@ test('external recovery contents do not replace an existing vault password', asy
   await assert.rejects(vault.unlockVault(OLD));
 });
 
-test('restoring a remote historical version also preserves the active local password', async () => {
-  const { publishGeneration } = await import('../src/vault/sync.js');
-  const external = await crypt.createRecord([entry('remote')], OLD);
-  await publishGeneration(external.record);
-  await vault.resolveSyncGeneration(external.record.revision, OLD, false, (await vault.vaultStatus()).revision);
+test('restoring a version from a file also preserves the active local password', async () => {
+  const external = await crypt.createRecord([entry('external')], OLD);
+  await restoreExternalRecord(external.record, OLD, (await vault.vaultStatus()).revision);
   await vault.lockVault(); await vault.unlockVault(PASS);
-  assert.equal((await vault.listCredentials())[0].id, 'remote');
+  assert.equal((await vault.listCredentials())[0].id, 'external');
   await assert.rejects(vault.unlockVault(OLD));
 });
 
-test('single-entry recovery leaves unrelated newer entries, password and Sync setting intact', async () => {
+test('single-entry recovery leaves unrelated newer entries, and password intact', async () => {
   await vault.storeCredential(entry('a')); await vault.storeCredential(entry('b'));
   await vault.deleteCredential('a');
   const point = await firstId();
   await vault.updateCredential('b', { password: 'New unrelated secret' });
-  await vault.changeSyncMode(true); await vault.unlockVault(PASS);
   const preview = await history.previewCheckpoint(point, 'entry', OWNER);
   assert.equal(preview.missing, 1);
   assert.equal(JSON.stringify(preview).includes('Fictional a secret'), false);
@@ -221,7 +214,6 @@ test('single-entry recovery leaves unrelated newer entries, password and Sync se
   const entries = await vault.listCredentials();
   assert.equal(entries.find(item => item.id === 'a').password, entry('a').password);
   assert.equal(entries.find(item => item.id === 'b').password, 'New unrelated secret');
-  assert.equal((await loadSettings()).useSync, true);
 });
 
 test('previews reject another owner, replay and destination changes', async () => {
@@ -269,15 +261,13 @@ test('locked checkpoint metadata contains no entry counts, differences or accoun
   assert.equal(JSON.stringify(result).includes('a.example'), false);
 });
 
-test('history deletion requires the current password and preserves live vault, archives and outbox', async () => {
+test('history deletion requires the current password and preserves the live vault', async () => {
   await vault.storeCredential(entry('a')); const before = await storage.readLocalVaultRecordRaw();
-  areas.local.syncRecovery = [{ marker: 'unrelated encrypted archive' }];
   await assert.rejects(history.removeCheckpoints('wrong', before.revision));
   await assert.rejects(history.removeCheckpoints(PASS, 'stale'), /Vault changed/);
   await history.removeCheckpoints(PASS, before.revision);
   assert.deepEqual(await storage.readRecoveryRecords(), []);
   assert.deepEqual(await storage.readLocalVaultRecordRaw(), before);
-  assert.equal(areas.local.syncRecovery.length, 1);
   await vault.storeCredential(entry('b'));
   assert.equal((await storage.readRecoveryRecords()).length, 1);
 });
@@ -288,22 +278,4 @@ test('checkpoint messages are inaccessible to content and auth pages', () => {
       assert.throws(() => authorizeMessage({ type }, { id: chrome.runtime.id, url: path }), /Forbidden/);
     }
   }
-});
-
-test('local and archived copies with the same ID export their own password protection', async () => {
-  await vault.storeCredential(entry('a'));
-  areas.local.syncRecovery = await storage.readRecoveryRecords();
-  const id = areas.local.syncRecovery[0].revision;
-  await vault.changeMasterPassword(PASS, NEXT);
-  const { vaultHandlers } = await import('../src/messageHandlers/vaultHandlers.js');
-  const local = await vaultHandlers.get('EXPORT_RECOVERY_SNAPSHOT')({ id, source: 'Local' });
-  const archived = await vaultHandlers.get('EXPORT_RECOVERY_SNAPSHOT')({ id, source: 'Archived Sync' });
-  await crypt.decryptRecord(local.data.snapshots[0], NEXT);
-  await crypt.decryptRecord(archived.data.snapshots[0], PASS);
-  await assert.rejects(crypt.decryptRecord(local.data.snapshots[0], PASS));
-  await assert.rejects(crypt.decryptRecord(archived.data.snapshots[0], NEXT));
-  await history.removeCheckpoints(NEXT, (await vault.vaultStatus()).revision);
-  await assert.rejects(vaultHandlers.get('EXPORT_RECOVERY_SNAPSHOT')({ id, source: 'Local' }), /no longer available/);
-  const retainedArchive = await vaultHandlers.get('EXPORT_RECOVERY_SNAPSHOT')({ id, source: 'Archived Sync' });
-  await crypt.decryptRecord(retainedArchive.data.snapshots[0], PASS);
 });

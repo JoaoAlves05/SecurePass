@@ -61,7 +61,7 @@ try {
       await fit(page); await capture(page, `export-${theme}-${width}`); await cancel(page);
       await page.locator('[data-snapshot-action="review"]').first().click(); await page.locator('#checkpointReviewFullRestore').click(); await dialog(page, 'Restore whole vault');
       assert.equal(await page.locator('#operationSummary dd').count(), 2);
-      assert.match(await page.locator('#operationNotice').textContent(), /Sync turns off/);
+      assert.match(await page.locator('#operationNotice').textContent(), /kept in a checkpoint/);
       await fit(page); await capture(page, `restore-${theme}-${width}`); await page.keyboard.press('Escape'); await idle(page); await page.locator('#checkpointReviewBack').click();
     }
   }
@@ -99,7 +99,6 @@ try {
   assert.equal(await page.locator('#operationFields input[type="password"]').count(), 0);
   assert.match(await page.locator('#operationDescription').textContent(), /master password.*stay the same/);
   await page.locator('#operationConfirm').click(); await idle(page);
-  assert.equal((await send(page, 'LOAD_SETTINGS')).settings.useSync, false);
 
   // A deferred action keeps its progress label and disables editable controls.
   await page.evaluate(() => {

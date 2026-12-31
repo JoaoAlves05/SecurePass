@@ -51,7 +51,7 @@ export function checkpointStatus() {
     if (current && await session.sessionStatus(current)) active = await session.current(current);
     const snapshots = [];
     for (const record of records) {
-      const info = { id: await snapshotId(record), revision: record.revision, updatedAt: record.updatedAt, source: 'Local', locked: !active };
+      const info = { id: await snapshotId(record), revision: record.revision, updatedAt: record.updatedAt, locked: !active };
       if (active) {
         try {
           const summary = compare(await decryptWithKey(record, active.bytes), active.entries);

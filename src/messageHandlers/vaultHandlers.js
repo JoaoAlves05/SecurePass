@@ -2,7 +2,7 @@ import * as vault from '../cryptoVault.js';
 import { createVaultBackup, validateMaster, validateBackupPassword, validateString, validateEntry, validateImportData } from '../validation.js';
 import { decryptBackupPayload, encryptBackupPayload, isEncryptedBackupEnvelope } from '../backupCrypto.js';
 import { restoreExternalRecord, wipeDevice } from '../vault/recovery.js';
-import { readRecoveryRecords, getStorage, snapshotId } from '../utils/storage.js';
+import { readRecoveryRecords } from '../utils/storage.js';
 
 import { previewBackup, commitBackup } from '../vault/backupService.js';
 import { recoveryExportInventory, exportRecoverySnapshot } from '../vault/recoveryExport.js';
@@ -60,10 +60,7 @@ export const vaultHandlers = new Map([
   }],
   ['WIPE_DEVICE', async m => { await wipeDevice(m.passphrase, { force: m.force === true, confirmation: m.confirmation }); return {}; }],
   ['IMPORT_RECOVERY', async m => { await restoreExternalRecord(m.record, m.passphrase, m.expectedRevision); return {}; }],
-  ['RECOVERY_ARCHIVE_STATUS', async () => {
-    const local = await checkpointStatus(); const archive = (await getStorage('local', 'syncRecovery')).syncRecovery || [];
-    return { snapshots: [...local, ...await Promise.all(archive.map(async record => ({ id: await snapshotId(record), revision: record.revision, updatedAt: record.updatedAt, source: 'Archived Sync' })))] };
-  }],
+  ['RECOVERY_ARCHIVE_STATUS', async () => ({ snapshots: await checkpointStatus() })],
   ['UNLOCK_CHECKPOINT', async m => unlockCheckpoint(validateString(m.id, 80, 'checkpoint', true), validateMaster(m.passphrase), m.expectedRevision)],
   ['PREVIEW_CHECKPOINT', async (m, s) => previewCheckpoint(validateString(m.id, 80, 'checkpoint', true), m.mode, masterAuthorizationOwner(m, s))],
   ['RECOVER_CHECKPOINT', async (m, s) => recoverCheckpoint(m.token, m.entryId, masterAuthorizationOwner(m, s))],
@@ -75,5 +72,5 @@ export const vaultHandlers = new Map([
   }],
   ['RECOVERY_STATUS', async () => ({ snapshots: await vault.recoveryStatus() })],
   ['RESTORE_RECOVERY', async m => { await vault.restoreRecovery(m.id ?? m.index, m.passphrase, m.expectedRevision); return {}; }],
-  ['EXPORT_RECOVERY', async () => ({ data: { kind: 'securepass-encrypted-recovery', version: 1, snapshots: await readRecoveryRecords(), sync: (await getStorage('local', 'syncRecovery')).syncRecovery || [] } })]
+  ['EXPORT_RECOVERY', async () => ({ data: { kind: 'securepass-encrypted-recovery', version: 1, snapshots: await readRecoveryRecords() } })]
 ]);

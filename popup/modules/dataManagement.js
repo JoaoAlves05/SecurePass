@@ -1,5 +1,4 @@
 import { handleCheckpointAction, attachCheckpointListeners } from './checkpoints.js';
-import { state } from '../state.js';
 import { ensureVaultAccessible } from './vault.js';
 import { showToast } from './toast.js';
 import { readImportFile } from '../../src/recoveryArchive.js';
@@ -15,10 +14,10 @@ const password = (name = 'password', label = 'Master password') => ({ name, labe
 const snapshotLabel = item => `${item.updatedAt ? new Date(item.updatedAt).toLocaleString() : 'Legacy snapshot'} · ${(item.revision || item.id || '').slice(0, 8)}`;
 const versionDetails = item => [
   { label: 'Saved', value: item.updatedAt ? new Date(item.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Legacy version' },
-  { label: 'Source', value: item.source === 'Local' ? 'This device' : item.source === 'Archived Sync' ? 'Archived Chrome Sync' : 'Backup file' },
+  { label: 'Source', value: item.collection ? 'Backup file' : 'This device' },
   { label: 'Version', value: (item.id || item.revision || 'Legacy').slice(0, 8) }
 ];
-const restoreNotice = initialized => ({ title: 'What changes on this device', text: initialized ? 'Your current contents become a checkpoint. Your master password stays the same. Automatic Sync turns off; remote copies stay unchanged.' : 'This version becomes your local vault. Automatic Sync stays off; remote copies stay unchanged.' });
+const restoreNotice = initialized => ({ title: 'What changes on this device', text: initialized ? 'Your current contents become a checkpoint. Your master password stays the same.' : 'This version becomes your local vault.' });
 const restoreFailure = 'Could not open this version. Check its master password; the saved data may also be damaged.';
 const versionPassword = () => ({ ...password('password', 'Version’s master password'), hint: 'Use the master password this version had when it was saved.' });
 async function accessibleDestination() {
@@ -30,7 +29,7 @@ async function accessibleDestination() {
 async function restoreRecord(record, selected = record) {
   const status = await accessibleDestination(); if (!status) return;
   const result = await requestOperation({ layout: 'recovery', title: 'Restore saved version', description: 'Restore the selected version on this device.', details: versionDetails(selected), notice: restoreNotice(status.initialized), fields: [versionPassword()], confirmLabel: 'Restore version', busyLabel: 'Restoring…', failureMessage: restoreFailure, submit: values => checked('IMPORT_RECOVERY', { record, passphrase: values.password, expectedRevision: status.revision || null }) });
-  if (result) showToast('Snapshot restored locally. Sync is off.', 'success');
+  if (result) showToast('Snapshot restored.', 'success');
 }
 async function importFile(input) {
   const imported = await readImportFile(input);
@@ -86,33 +85,30 @@ export function attachDataListeners() {
   $('clearVault').addEventListener('click', () => runManagement(async () => {
     if (!await ensureVaultAccessible('Unlock the current vault before clearing entries.')) return;
     const { status } = await checked('VAULT_STATUS');
-    const result = await requestOperation({ title: 'Clear current entries', description: `All current entries will be removed. ${state.settings.useSync ? 'This deletion will also be published to legacy Chrome Sync.' : 'Sync is off; remote copies are unchanged.'} Encrypted recovery history remains.`, fields: [password()], confirmLabel: 'Clear entries', danger: true, submit: values => checked('CLEAR_VAULT_ENTRIES', { passphrase: values.password, expectedRevision: status.revision }) });
+    const result = await requestOperation({ title: 'Clear current entries', description: 'All current entries will be removed. Encrypted recovery history remains.', fields: [password()], confirmLabel: 'Clear entries', danger: true, submit: values => checked('CLEAR_VAULT_ENTRIES', { passphrase: values.password, expectedRevision: status.revision }) });
     if (result) showToast('Entries cleared; recovery history retained.', 'success');
   }));
   $('snapshotList').addEventListener('click', event => {
     const button = event.target.closest('button[data-snapshot-action]');
     if (!button || !$('snapshotList').contains(button)) return;
-    const { snapshotId: id, snapshotAction: action, snapshotSource: source } = button.dataset;
+    const { snapshotId: id, snapshotAction: action } = button.dataset;
     runManagement(async () => {
       const { snapshots } = await checked('RECOVERY_ARCHIVE_STATUS');
-      const selected = snapshots.find(item => item.id === id && (!source || item.source === source));
+      const selected = snapshots.find(item => item.id === id);
       if (!selected) throw new Error('This version is no longer available. Review the updated history.');
       if (action === 'export') {
-        const result = await requestOperation({ layout: 'recovery', title: 'Export saved version', description: 'Download this encrypted version as a recovery file.', details: versionDetails(selected), notice: { title: selected.source === 'Local' && !selected.locked && !selected.needsPassword ? 'Uses your current master password' : 'May require an older master password', text: 'The exported file keeps its current encryption. Later password changes in SecurePass will not update downloaded files.' }, confirmLabel: 'Download version', busyLabel: 'Preparing…', submit: () => checked('EXPORT_RECOVERY_SNAPSHOT', { id, source: selected.source }) });
+        const result = await requestOperation({ layout: 'recovery', title: 'Export saved version', description: 'Download this encrypted version as a recovery file.', details: versionDetails(selected), notice: { title: !selected.locked && !selected.needsPassword ? 'Uses your current master password' : 'May require an older master password', text: 'The exported file keeps its current encryption. Later password changes in SecurePass will not update downloaded files.' }, confirmLabel: 'Download version', busyLabel: 'Preparing…', submit: () => checked('EXPORT_RECOVERY_SNAPSHOT', { id }) });
         if (result) {
           downloadJSON(result.data, `securepass-snapshot-${id.slice(0, 8)}.json`);
           showToast('Encrypted version download requested.', 'success');
         }
         return;
       }
-      if (selected.source === 'Local') { await handleCheckpointAction(selected, action); return; }
-      if (action !== 'restore') return;
-      const result = await checked('EXPORT_RECOVERY_SNAPSHOT', { id, source: selected.source });
-      await restoreRecord(result.data.snapshots[0], selected);
+      await handleCheckpointAction(selected, action);
     });
   });
   $('wipeDevice').addEventListener('click', () => runManagement(async () => {
-    const result = await requestOperation({ title: 'Erase only this device', description: 'Deletes the local vault, snapshots, biometric setup and preferences. Remote copies remain. If you cannot unlock damaged or forgotten data, choose erase without unlocking and type ERASE THIS DEVICE.', fields: [{ name: 'mode', label: 'Verification', options: [{ value: 'password', label: 'Verify current master password' }, { value: 'force', label: 'Erase without unlocking (irreversible)' }] }, { ...password(), required: false }, { name: 'confirmation', label: 'Type ERASE THIS DEVICE for erasure without unlocking', required: false }], confirmLabel: 'Erase this device', danger: true, submit: values => checked('WIPE_DEVICE', { passphrase: values.password, force: values.mode === 'force', confirmation: values.confirmation }) });
+    const result = await requestOperation({ title: 'Erase only this device', description: 'Deletes the local vault, snapshots, biometric setup and preferences. Exported backup files are not touched. If you cannot unlock damaged or forgotten data, choose erase without unlocking and type ERASE THIS DEVICE.', fields: [{ name: 'mode', label: 'Verification', options: [{ value: 'password', label: 'Verify current master password' }, { value: 'force', label: 'Erase without unlocking (irreversible)' }] }, { ...password(), required: false }, { name: 'confirmation', label: 'Type ERASE THIS DEVICE for erasure without unlocking', required: false }], confirmLabel: 'Erase this device', danger: true, submit: values => checked('WIPE_DEVICE', { passphrase: values.password, force: values.mode === 'force', confirmation: values.confirmation }) });
     if (result) location.reload();
   }));
 }

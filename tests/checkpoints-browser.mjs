@@ -83,7 +83,7 @@ try {
   assert.equal(contents.find(item => item.id === 'mail').password, entry('mail').password);
   assert.equal(contents.find(item => item.id === 'work').password, 'New unrelated work password');
   await page.locator('#checkpointReviewBack').click();
-  const full = (await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots.find(item => item.source === 'Local' && item.newer > 0);
+  const full = (await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots.find(item => item.newer > 0);
   await page.locator(`[data-checkpoint-id="${full.id}"] [data-snapshot-action="review"]`).click(); await page.locator('#checkpointReviewFullRestore').click(); await title(page, 'Restore whole vault');
   assert.match(await page.locator('#operationDescription').textContent(), /master password.*stay the same/);
   assert.match(await page.locator('#operationSummary').textContent(), /To remove/);

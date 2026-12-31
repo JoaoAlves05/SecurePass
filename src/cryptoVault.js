@@ -3,9 +3,8 @@ import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, writeLo
 import { validateEntry, validateImportData, validateMaster, MAX_ENTRIES, MAX_VAULT_BYTES } from './validation.js';
 import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, protectCheckpoint, validateRecord, isNewerFormat } from './vault/crypto.js';
 import { withVaultOperation as operation } from './vault/queue.js';
-import { loadRecord, commitRecord, assertCurrent, getSyncStatus as readSyncStatus } from './vault/repository.js';
+import { loadRecord, commitRecord, assertCurrent } from './vault/repository.js';
 import * as session from './vault/session.js';
-import { loadSettings } from './settings.js';
 import { commitLocalRecovery } from './vault/recovery.js';
 import { readAdministration } from './sync/administrationStore.js';
 import { issueMasterAuthorization, consumeMasterAuthorization } from './vault/masterAuthorization.js';
@@ -15,12 +14,10 @@ export const lockVault = session.revokeSession;
 export const onVaultLock = session.observeLock;
 export const vaultGeneration = session.generation;
 export const assertVaultGeneration = session.assertGeneration;
-export { getSyncStatus, changeSyncMode, resolveSyncGeneration, retrySync, compactSync, clearSyncArchive } from './vault/syncService.js';
 
 export async function vaultStatus() {
   const record = await readLocalVaultRecordRaw();
-  const sync = await readSyncStatus({ localOnly: true });
-  return { initialized: Boolean(record), unsupported: isNewerFormat(record), unlocked: record && !isNewerFormat(record) ? await session.sessionStatus(record) : false, revision: record?.revision, syncPending: Boolean((await loadSettings()).useSync && sync?.pending), syncError: sync?.error };
+  return { initialized: Boolean(record), unsupported: isNewerFormat(record), unlocked: record && !isNewerFormat(record) ? await session.sessionStatus(record) : false, revision: record?.revision, erasurePending: (await getStorage('local', 'localRestorePending')).localRestorePending?.operation === 'erase' };
 }
 
 export function initializeVault(passphrase) {
