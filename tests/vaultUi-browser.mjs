@@ -24,6 +24,11 @@ try {
   await page.reload();
   await page.locator('#tab-vault').click();
   const items = page.locator('.vault-item');
+  const empty = page.locator('#vaultEmpty');
+  const noMatch = async () => {
+    await empty.waitFor({ state: 'visible' });
+    assert.equal(await empty.textContent(), 'No saved accounts match your search.');
+  };
   const shows = async (count, text) => {
     await page.waitForFunction(count => document.querySelectorAll('.vault-item').length === count, count);
     if (text) assert.match(await items.first().textContent(), text);
@@ -36,10 +41,21 @@ try {
   await search.fill('drawer'); await shows(1, /gamma\.example/);
   await search.fill('Fictional listed secret'); await page.locator('#vaultList').waitFor({ state: 'hidden' });
   await search.fill('nothing matches this'); await page.locator('#vaultList').waitFor({ state: 'hidden' });
+  await noMatch();
   await search.fill(''); await shows(3);
+  await empty.waitFor({ state: 'hidden' });
   await search.fill('alpha'); await shows(1);
   await page.locator('#searchToggle').click(); await shows(3);
   assert.equal(await search.inputValue(), '');
+
+  await send(page, 'CLEAR_VAULT_ENTRIES', { passphrase: PASS, expectedRevision: (await send(page, 'VAULT_STATUS')).status.revision });
+  await page.reload();
+  await page.locator('#tab-vault').click();
+  await empty.waitFor({ state: 'visible' });
+  assert.equal(await empty.textContent(), 'No credentials saved yet.');
+  await page.locator('#searchToggle').click();
+  await search.fill('anything');
+  assert.equal(await empty.textContent(), 'No credentials saved yet.', 'an empty vault is still empty while searching');
 
   await page.locator('#tab-tester').click();
   const input = page.locator('#passwordInput');

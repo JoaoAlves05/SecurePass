@@ -60,6 +60,7 @@ export function renderEntries() {
   });
 
   if (filtered.length === 0) {
+    vaultEmptyPanel.textContent = state.entries.length ? 'No saved accounts match your search.' : 'No credentials saved yet.';
     vaultEmptyPanel.classList.remove('hidden');
     vaultList.classList.add('hidden');
     return;
