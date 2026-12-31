@@ -75,3 +75,9 @@ test('a chance run of three identical characters does not sink a long random pas
   assert.equal(evaluatePassword('q7$Vn2!kZr9@Lm4#Tx8&Bw3Hd6*pJ!!!!!!').verdict, 'Weak');
   assert.equal(evaluatePassword('kW7!pZ2#mQ9$vbbb').verdict, 'Weak');
 });
+
+test('patterns built from short runs of repeated characters stay weak however long', () => {
+  for (const value of ['aaabbbcccdddeeefffggghhhiiijjj', '111222333444555666777888999000', 'q7$Vn2!kZr9@Lm4#Tx8&Bw3aaaHd6*!!!!!!']) {
+    assert.equal(evaluatePassword(value).verdict, 'Weak', value);
+  }
+});

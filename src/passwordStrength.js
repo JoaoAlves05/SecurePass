@@ -25,9 +25,10 @@ export function evaluatePassword(password) {
   if (/\d/.test(password)) charset += 10;
   if (/[^a-zA-Z0-9]/u.test(password)) charset += 32;
   const entropy = password.length ? Math.round([...password].length * Math.log2(Math.max(charset, 1))) : 0;
-  const run = password.match(/(.{1,4})\1{2,}/u)?.[0] || '';
-  // Long random text often holds three equal characters by chance, so there only a longer run counts.
-  const repeated = Boolean(run) && (run.length >= 5 || password.length < 23);
+  const runs = Array.from(password.matchAll(/(.{1,4})\1{2,}/gu), match => match[0].length);
+  // Long random text often holds three equal characters by chance. There it takes a long run, or runs covering a quarter of it.
+  const covered = runs.reduce((total, length) => total + length, 0);
+  const repeated = runs.length > 0 && (password.length < 23 || runs.some(length => length >= 5) || covered > password.length / 4);
   const sequential = /abcd|1234|4321|qwer|asdf/i.test(password);
   const plain = undoSubstitutions(password);
   const common = COMMON.test(password) || COMMON.test(plain) || repeated || sequential;
