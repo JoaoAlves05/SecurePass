@@ -253,6 +253,11 @@ body:has(.settings-panel[aria-hidden='false']) > .app-container {
   line-height: 1.6;
 }
 
+.master-progress progress {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
 .master-change-error {
   margin: 14px 0 0;
   color: var(--danger);

@@ -30,8 +30,7 @@ export const vaultHandlers = new Map([
     return {};
   }],
   ['CHANGE_MASTER_PASSWORD', async (m, s) => {
-    await vault.changeMasterPasswordAuthorized(m.authorization, validateMaster(m.newPassphrase, true), masterAuthorizationOwner(m, s));
-    return {};
+    return vault.changeMasterPasswordAuthorized(m.authorization, validateMaster(m.newPassphrase, true), masterAuthorizationOwner(m, s));
   }],
   ['EXPORT_VAULT', async m => {
     const state = await vault.requireVault();

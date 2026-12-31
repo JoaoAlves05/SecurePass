@@ -280,8 +280,15 @@ try {
   await page.locator('#masterChangeError').waitFor({ state: 'visible' });
   assert.match(await page.locator('#masterChangeError').textContent(), /do not match/);
   await page.locator('#confirmNextMaster').fill(rotatedPassword);
+  assert.equal(await page.locator('#masterProgress').isVisible(), false);
+  await page.evaluate(() => {
+    const progress = document.getElementById('masterProgress');
+    new MutationObserver(() => { if (!progress.hidden) window.sawMasterProgress = true; }).observe(progress, { attributes: true, attributeFilter: ['hidden'] });
+  });
   await page.locator('#masterForm [type="submit"]').click();
   await page.locator('#masterChangeSuccess').waitFor({ state: 'visible' });
+  assert.equal(await page.evaluate(() => window.sawMasterProgress), true, 'progress shows while the vault is re-encrypted');
+  assert.equal(await page.locator('#masterProgress').isVisible(), false);
   assert.equal(await page.locator('#nextMaster').inputValue(), '');
   assert.equal(await page.locator('#masterReconfigureBiometric').isVisible(), false);
   await page.locator('#masterChangeDone').click();

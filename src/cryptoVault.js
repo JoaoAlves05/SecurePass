@@ -1,5 +1,6 @@
 // Public vault service. Only background handlers call mutations; UI and content use messages.
-import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, writeLocalVaultRecordRaw, readRecoveryRecords, recordRevision, snapshotId } from './utils/storage.js';
+import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, writeLocalVaultRecordRaw, readRecoveryRecords, readHistoryRecord, recordRevision, snapshotId } from './utils/storage.js';
+import { openHistory, sealHistory } from './vault/historyRecord.js';
 import { validateEntry, validateImportData, validateMaster, MAX_ENTRIES, MAX_VAULT_BYTES } from './validation.js';
 import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, protectCheckpoint, validateRecord } from './vault/crypto.js';
 import { formatProblem } from './vault/format.js';
@@ -149,7 +150,7 @@ export function changeMasterPassword(oldPassphrase, newPassphrase) {
     const state = await requireVault();
     await assertCurrent(state.record);
     await decryptRecord(state.record, validateMaster(oldPassphrase));
-    await rotateMasterPassword(state, newPassphrase, epoch);
+    return rotateMasterPassword(state, newPassphrase, epoch);
   });
 }
 
@@ -159,7 +160,7 @@ export function changeMasterPasswordAuthorized(authorization, newPassphrase, own
     const state = await requireVault();
     await assertCurrent(state.record);
     await consumeMasterAuthorization(state.record, authorization, owner);
-    await rotateMasterPassword(state, newPassphrase, epoch);
+    return rotateMasterPassword(state, newPassphrase, epoch);
   });
 }
 
@@ -171,14 +172,34 @@ async function rotateMasterPassword(state, newPassphrase, epoch) {
     try { contents.push(await decryptPayloadWithKey(checkpoint, state.bytes)); }
     catch { throw new Error('An older checkpoint needs its previous password or is damaged. Review it in Backups & recovery before changing your master password. No password was changed.'); }
   }
+  // The account history is opened before anything is derived: if it cannot be, nothing changes.
+  const stored = await readHistoryRecord();
+  let versions;
+  if (stored) {
+    try { versions = await openHistory(stored, state.record, state.bytes); }
+    catch { throw new Error('History can’t be read. Use Clear history in Backups & recovery before changing your master password. No password was changed.'); }
+  }
   const historyState = await decryptPayloadWithKey(state.record, state.bytes);
   const rotated = await createRecord(state.entries, newPassphrase, { vaultId: state.record.vaultId, parents: [state.record.revision, ...state.record.parents], history: historyState });
   const protectedHistory = [];
   for (let i = 0; i < history.length; i++) protectedHistory.push(await protectCheckpoint(history[i], contents[i].entries, rotated.record, rotated.bytes, contents[i]));
+  const resealed = versions ? await sealHistory(versions, rotated.record, rotated.bytes) : undefined;
   session.assertGeneration(epoch);
-  await commitRecord(rotated.record, state.record.revision, { recoveryRecords: protectedHistory, expectedRecoveryRecords: history });
-  await removeStorage('local', ['securepassBiometric', 'securepassTrustedDeviceKey']);
-  await session.activate(rotated.record, state.entries, rotated.bytes, epoch, { authenticated: true });
+  try {
+    await commitRecord(rotated.record, state.record.revision, { recoveryRecords: protectedHistory, expectedRecoveryRecords: history, history: resealed });
+  } catch (error) {
+    if (error?.name !== 'QuotaExceededError') throw error;
+    throw new Error('There is not enough storage space to re-encrypt your vault and History. Use Clear history in Backups & recovery and try again. No password was changed.');
+  }
+  // The password has changed from here on: a failure must not be reported as if it had not.
+  try {
+    await removeStorage('local', ['securepassBiometric', 'securepassTrustedDeviceKey']);
+    await session.activate(rotated.record, state.entries, rotated.bytes, epoch, { authenticated: true });
+    return {};
+  } catch {
+    await session.revokeSession().catch(() => {});
+    return { unlockRequired: true };
+  }
 }
 
 export function unlockWithBiometricKey(bytes, vaultId, keyEpoch, expectedEpoch, credentialId, authorizationOwner) {

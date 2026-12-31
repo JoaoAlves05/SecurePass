@@ -409,11 +409,12 @@
                       </div>
                     </div>
                     <p id="masterBiometricWarning" class="master-change-notice" hidden>Biometric unlock on this device will be turned off. You can set it up again after changing your master password.</p>
+                    <div id="masterProgress" class="master-progress" role="status" hidden><progress aria-label="Changing master password"></progress><p class="row-sub">Re-encrypting your vault, history and checkpoints. Keep this window open.</p></div>
                     <div class="master-change-actions"><button type="submit" class="primary compact-btn">Save new password</button><button type="button" class="secondary compact-btn" data-cancel-master>Cancel</button></div>
                   </form>
                   <div id="masterChangeSuccess" class="master-change-step" role="status" hidden>
                     <p class="master-step-title" tabindex="-1">Master password changed</p>
-                    <p class="row-sub">Your vault and local checkpoints now use your new master password.</p>
+                    <p class="row-sub">Your vault, history and local checkpoints now use your new master password.</p>
                     <div class="master-change-actions"><button id="masterReconfigureBiometric" type="button" class="primary compact-btn" hidden>Set up biometric unlock again</button><button id="masterChangeDone" type="button" class="secondary compact-btn">Done</button></div>
                   </div>
                   <p id="masterChangeError" class="master-change-error" role="alert" hidden></p>

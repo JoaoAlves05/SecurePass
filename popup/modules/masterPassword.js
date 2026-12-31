@@ -39,6 +39,7 @@ export function attachMasterPasswordListeners() {
     flow.setAttribute('aria-busy', String(value));
     for (const button of flow.querySelectorAll('button')) button.disabled = value && (saving || !button.hasAttribute('data-cancel-master'));
     for (const input of flow.querySelectorAll('input')) input.disabled = value;
+    $('masterProgress').hidden = !saving;
     identity.querySelector('[type="submit"]').textContent = value && !saving ? 'Verifying…' : 'Continue';
     form.querySelector('[type="submit"]').textContent = saving ? 'Saving…' : 'Save new password';
   };
@@ -148,7 +149,9 @@ export function attachMasterPasswordListeners() {
     setBusy(true, true);
     clearTimeout(expiryTimer);
     try {
-      await updateMasterPassword(authorization, next);
+      const { unlockRequired } = await updateMasterPassword(authorization, next);
+      // The password changed but the vault locked, so this form is already being reset.
+      if (unlockRequired) showToast('Master password changed. Unlock your vault with the new password.', 'success');
       authorization = null;
       clearFields();
       await refreshState();
