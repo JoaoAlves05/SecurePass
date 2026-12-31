@@ -1,7 +1,7 @@
 // The earlier versions of accounts that were changed or deleted. Pure functions: what is recorded,
 // what is dropped when the history is full, and what the History screen is told.
 export const HISTORY_LIMIT_BYTES = 8 * 1024 * 1024;
-export const VERSIONS_PER_ACCOUNT = 10;
+export const VERSIONS_PER_ACCOUNT = 5;
 const FIELDS = ['site', 'username', 'password', 'notes'];
 const GCM_TAG_BYTES = 16;
 const WRAPPER_BYTES = '{"items":[]}'.length;

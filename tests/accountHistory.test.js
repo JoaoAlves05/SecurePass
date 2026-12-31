@@ -16,15 +16,15 @@ test('only deleted and really changed accounts leave a version, holding the prev
   assert.equal(new Set(versions.map(v => v.id)).size, 2);
 });
 
-test('an account keeps at most ten versions', () => {
+test('an account keeps at most five versions', () => {
   let items = []; let live = [entry('a', { password: 'p0' })];
   for (let n = 1; n <= 14; n++) {
     const next = [entry('a', { password: `p${n}` })];
     items = record(items, live, next, n); live = next;
   }
   assert.equal(items.length, history.VERSIONS_PER_ACCOUNT);
-  assert.equal(history.VERSIONS_PER_ACCOUNT, 10);
-  assert.deepEqual(items.map(v => v.entry.password), Array.from({ length: 10 }, (_, i) => `p${i + 4}`));
+  assert.equal(history.VERSIONS_PER_ACCOUNT, 5);
+  assert.deepEqual(items.map(v => v.entry.password), Array.from({ length: 5 }, (_, i) => `p${i + 9}`));
 });
 
 test('when full, old versions leave before the last version of a deleted account', () => {
