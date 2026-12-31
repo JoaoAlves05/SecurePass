@@ -3,7 +3,7 @@ import { senderOrigin, matchesOrigin, extensionPage } from '../security/origins.
 import { requireVault, vaultGeneration, assertVaultGeneration, vaultStatus } from '../cryptoVault.js';
 import { validateEntry, validateString } from '../validation.js';
 import { withVaultOperation, withVaultLock } from '../vault/queue.js';
-import { assertCurrent, commitRecord } from '../vault/repository.js';
+import { assertCurrent, commitVault } from '../vault/repository.js';
 import { encryptEntries } from '../vault/crypto.js';
 import { activate } from '../vault/session.js';
 import { removeCandidate } from './candidateStore.js';
@@ -145,20 +145,21 @@ function completeSave(message, sender, manual = false) {
     if (manual) await assertDocument(request);
     // Serialize consumption and the local mutation; repeated confirmation cannot save twice.
     await removeStorage('session', `${PREFIX}${message.requestId}`);
-    try { await commitRecord(next, state.record.revision); await activate(next, entries, state.bytes, epoch); }
+    const report = {};
+    try { await commitVault(next, state.record.revision, { before: state.entries, after: entries, bytes: state.bytes, report }); await activate(next, entries, state.bytes, epoch); }
     catch (error) {
       // A post-commit session/publication error must not resurrect a save grant.
       if ((await readLocalVaultRecordRaw().catch(() => null))?.revision === next.revision) {
         if (request.candidateId) await removeCandidate(request.candidateId).catch(() => {});
         if (manual) await notifyCancellation(request, message.requestId, 'saved');
-        return { saved: true, action: message.saveAction, unlockRequired: true };
+        return { saved: true, action: message.saveAction, unlockRequired: true, ...report };
       }
       if (vaultGeneration() === epoch && request.expires > Date.now()) await setStorage('session', { [`${PREFIX}${message.requestId}`]: request }).catch(() => {});
       throw error;
     }
     if (request.candidateId) await removeCandidate(request.candidateId).catch(() => {});
     if (manual) await notifyCancellation(request, message.requestId, 'saved');
-    return { saved: true, action: message.saveAction };
+    return { saved: true, action: message.saveAction, ...report };
   });
 }
 export async function completeRequest(message, sender) {

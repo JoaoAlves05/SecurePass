@@ -4,7 +4,7 @@ import { readLocalVaultRecordRaw, recordRevision, getStorage, setStorage, remove
 import { withVaultOperation } from './queue.js';
 import { createRecord, encryptEntries } from './crypto.js';
 import { formatProblem } from './format.js';
-import { assertCurrent, commitRecord } from './repository.js';
+import { assertCurrent, commitVault } from './repository.js';
 import { commitLocalRecovery } from './recovery.js';
 import * as session from './session.js';
 const PREVIEW = 'backupPreview';
@@ -68,6 +68,7 @@ export function commitBackup({ data, backupPassword, token, newMasterPassword })
     const state = current ? await session.current(current) : null;
     const incoming = await decode(data, backupPassword);
     const plan = planImport(state?.entries || [], incoming, preview.strategy);
+    const report = {};
     if (current) {
       if (!plan.imported) {
         await removeStorage('session', PREVIEW);
@@ -76,13 +77,13 @@ export function commitBackup({ data, backupPassword, token, newMasterPassword })
       await assertCurrent(current);
       const next = await encryptEntries(current, plan.entries, state.bytes, undefined, { allowRestore: true });
       session.assertGeneration(epoch);
-      await commitRecord(next, current.revision);
+      await commitVault(next, current.revision, { before: state.entries, after: plan.entries, bytes: state.bytes, report });
       await session.activate(next, plan.entries, state.bytes, epoch);
     } else {
       const next = await createRecord(plan.entries, validateMaster(newMasterPassword, true));
       await commitLocalRecovery(next, plan.entries, null, epoch);
     }
     await removeStorage('session', PREVIEW);
-    return { count: plan.imported };
+    return { count: plan.imported, ...report };
   });
 }

@@ -1,7 +1,8 @@
 import { withVaultOperation } from './queue.js';
-import { decryptRecord } from './crypto.js';
+import { decryptRecord, decryptWithKey } from './crypto.js';
+import { commitRecord, commitVault } from './repository.js';
 import { validateMaster } from '../validation.js';
-import { writeLocalVaultRecordRaw, readLocalVaultRecordRaw, recordRevision, getStorage, removeStorage, clearStorage, deleteIndexedDb, setStorage } from '../utils/storage.js';
+import { readLocalVaultRecordRaw, recordRevision, getStorage, removeStorage, clearStorage, deleteIndexedDb, setStorage } from '../utils/storage.js';
 import { clearHibpCache } from '../hibp.js';
 import * as session from './session.js';
 // Caller holds the shared operation lock. This is safe to repeat after a worker restart.
@@ -16,12 +17,16 @@ export async function finishLocalRecovery() {
 export function reconcileLocalRecovery() {
   return withVaultOperation(() => finishLocalRecovery());
 }
-export async function commitLocalRecovery(next, entries, expectedRecord, epoch) {
+// Accounts replaced in an existing vault go to the history; a new vault starts with an empty one.
+export async function commitLocalRecovery(next, entries, expectedRecord, epoch, { report } = {}) {
   session.assertGeneration(epoch);
+  // Read from the record being replaced, so no caller can leave them out.
+  const before = expectedRecord && await decryptWithKey(expectedRecord, next.bytes);
   // This durable safety marker lets startup finish the restore if a later storage write fails.
   await setStorage('local', { localRestorePending: { revision: next.record.revision, preserveBiometric: Boolean(expectedRecord && expectedRecord.keyEpoch === next.record.keyEpoch) } });
   session.assertGeneration(epoch);
-  await writeLocalVaultRecordRaw(next.record, recordRevision(expectedRecord));
+  if (expectedRecord) await commitVault(next.record, recordRevision(expectedRecord), { before, after: entries, bytes: next.bytes, report });
+  else await commitRecord(next.record, null, { history: null });
   await finishLocalRecovery();
   await session.activate(next.record, entries, next.bytes, epoch);
 }

@@ -3,7 +3,7 @@ import { decryptWithKey, decryptRecord, protectCheckpoint, encryptEntries } from
 import { validateMaster, validateVaultEntries } from '../validation.js';
 import { formatProblem } from './format.js';
 import { withVaultOperation } from './queue.js';
-import { assertCurrent, commitRecord } from './repository.js';
+import { assertCurrent, commitVault } from './repository.js';
 import { commitLocalRecovery } from './recovery.js';
 import * as session from './session.js';
 
@@ -146,12 +146,13 @@ export function recoverCheckpoint(token, entryId, owner) {
     await assertCurrent(active.record);
     const next = { record: await encryptEntries(active.record, entries, active.bytes, undefined, { allowRestore: true }), bytes: active.bytes };
     session.assertGeneration(epoch);
-    if (preview.mode === 'vault') await commitLocalRecovery(next, entries, active.record, epoch);
+    const report = {};
+    if (preview.mode === 'vault') await commitLocalRecovery(next, entries, active.record, epoch, { report });
     else {
-      await commitRecord(next.record, active.record.revision);
+      await commitVault(next.record, active.record.revision, { before: active.entries, after: entries, bytes: active.bytes, report });
       await session.activate(next.record, entries, next.bytes, epoch);
     }
-    return { recovered: true };
+    return { recovered: true, ...report };
   });
 }
 
