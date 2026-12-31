@@ -1,0 +1,54 @@
+{
+ "kind": "securepass-encrypted-recovery",
+ "version": 1,
+ "snapshots": [
+  {
+   "kind": "securepass-vault",
+   "version": 2,
+   "vaultId": "4be16476-364a-4b81-891b-cfb584383fac",
+   "revision": "78cc9b30-65d8-47bf-89ed-d5c9e4399171",
+   "parents": [
+    "6d43518f-3f45-4ff1-90c9-dbf734e0583a"
+   ],
+   "keyEpoch": "96a8e1d3-01be-4fa5-99fc-c184f0a1343e",
+   "updatedAt": "2026-12-31T01:55:06.800Z",
+   "kdf": {
+    "name": "PBKDF2",
+    "iterations": 600000,
+    "salt": "LThY5ENtMuuZbZCUrr5bdg=="
+   },
+   "wrappedKey": {
+    "iv": "jNKFyYWW2VmohJOI",
+    "ciphertext": "Tu0cd8Al3yuUgQqzeWcKwCgOlQiAw8yx9tr5masawRmi4YFxIGsZdly8HK/C0t9n"
+   },
+   "data": {
+    "iv": "XLidbacfI4qMQWVR",
+    "ciphertext": "T2hLCyGT41vjWoNCIJNmUBqYslTLHt/MAZ7/tJ47W2bnh+K7bhYYeCVSaMYmSCb17WGRnRwvuvmMT9r3F29l8AScjkr5g3Vy/3Chu5fYTjQZ+n0ABZhVdfKPqbkQ/ZSUZRueuDa8vxVNh18aYkQzd8ouTrzbrMF5rtpLfv7Z8hERq8c5Ij9Ut50ooGCAxkngpWf6Rd6eKXB4tyaPsE3etgljVZmMy1dXaZrvsw2NSoFC0b+Bqih+O9gIOjvVhfQ3rpqU0/nJntpFB0XSqCsNLq2PyHK9JUYNhSul51C43cAv1R7kfDIbQIK4Gd5vhQE9QPUfMC4m11Zq1m/yP29UvTCbrWQKUrrkPBaVRlJHS4TrVKtNXQb4NpAlkTMs8rwfPigvcmdzOcDaaE4snUNO6f8BDoohp6T5KyoK/ccHJiauVJqwYTlUdT8Gdt9gPXWC2gYYbtRAI0dJRl/dGMiEjs6/b4kxdemBEMxklN53c9QIx6Bc2DSmeysmsCAQ4RwKLsZGxyI+YQQ+zPwxjbqUGPkTnnwpfINVoeUKRhYy7zFa0FMTAk0299XTf5mYuAmMgo/Cz0NSAINICaOidsJKkHNxbc4NwsUYoSD5mpcEVzqmdj5M3uzO+K6i/bOAjRWTFTAraU81WUnKiLpCAIWR3QMV5fcYy4dAInB6dL+Fze5wuYDReMM3BJWMOz5NlXt6VymNxmM26Pi5EdI1E7ER9HkuY2D8WOYuEMhUXn41coN6nXJ3bqXFQOmKcoxlT0aYnvBi9FNhZfseaRhn8hMlsOGl2QSbDoZpVUUBXz5mZQfrrr9KhC6bc2oQ5/XwPmUU/clxetZE26N7EajFIejDU1Zdzzh/8PHjCU0QqF+aHfdXFYw6UQK35g1LI5AmyqpjCy5OB501QzZWKJD/mAAV1xUDHbzlmHCbOWJuEY4ujN/LskfRLuqFgqzP2HSRgw+CNbBoNYp2BZ8Tmm+XWBEF/717kKQngAlyJC0du1SIcmUl0sxto1KzMDO2CkOVSg=="
+   }
+  }
+ ],
+ "sync": [
+  {
+   "kind": "securepass-vault",
+   "version": 2,
+   "vaultId": "86defe53-1225-4029-979b-eaea350136df",
+   "revision": "241a257c-b1f8-4a38-9d3c-bffb1420faaf",
+   "parents": [],
+   "keyEpoch": "85d59383-68fc-436d-82d6-87da5aeba927",
+   "updatedAt": "2026-12-31T01:55:07.845Z",
+   "kdf": {
+    "name": "PBKDF2",
+    "iterations": 600000,
+    "salt": "lXtkai4tvDKKEXheU/Ytpg=="
+   },
+   "wrappedKey": {
+    "iv": "uhA+IdCqpIYkZ/C0",
+    "ciphertext": "JPJL8/TlK986K/z+DRctvUkVJLnL37IGdStjK2+2Va/THGvczVf2SpQE4mo8QLCO"
+   },
+   "data": {
+    "iv": "Mgzi/wSkvF945HM1",
+    "ciphertext": "nuHRpQoCJL8fdvnJ06wZiql5+gReRg//ZxGelYuVS/99Xnv4Qa46XUS90L2VG+lObWHasDt1OfEOit1wH8k1CCue9wBRzrJ2o5vNNwXzMfbVQRBWGSZo6rSqUEHw/IV/IGZP4aoBTWwHTeuc+5gXOHSQ/SKOwS1PFnLWMBpSiWFWi47PEGmzbDGWfOyVjISKlD2WxAheOwU/3VdBryDNd3D63oDvws/0f1vZjAYdo81hWavPCW8sXvxIzqFmds/pfYwmVlTrfDZakOEqSQYs7zyO0MNA7yIZvqVp3Gs5a/QPQjwOr3ncuT8UBgvNP4KaY0XY0sR65lx/xy7bpKhR6qtrtxHGGLc1hQ58jeOaLRFUVnTbVNdHUZd0rqSAWQMaR2OPUK4MnxsHB1sY0wv0teKbckUciIfHEaDEyNyWNNgIC6w="
+   }
+  }
+ ]
+}

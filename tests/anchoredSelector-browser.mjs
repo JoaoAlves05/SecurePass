@@ -65,7 +65,7 @@ try{
  await send(popup,'LOCK_VAULT');await site.locator('#password').fill('');
  await site.evaluate(()=>{window.captured=[];document.addEventListener('keydown',e=>window.captured.push(e.key),true);});
  const created=context.waitForEvent('page');await shadowClick(site,'.securepass-floating');const auth=await created;await auth.waitForURL('**/auth/auth.html?**');
- const authClosed=auth.waitForEvent('close');await auth.locator('#passphrase').pressSequentially(PASS);await auth.locator('#unlock').click();
+ const authClosed=auth.waitForEvent('close');await auth.locator('#unlockForm').waitFor();await auth.locator('#passphrase').pressSequentially(PASS);await auth.locator('#unlock').click();
  selector=await frameFor(site);await selector.locator('#accounts button').waitFor();await authClosed;
  assert.deepEqual(await site.evaluate(()=>window.captured),[]);
  await selector.locator('#accounts button').click();await site.waitForFunction(()=>document.querySelector('#password').value.length>0);

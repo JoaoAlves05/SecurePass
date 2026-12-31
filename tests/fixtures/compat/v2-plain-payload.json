@@ -1,0 +1,24 @@
+{
+ "record": {
+  "kind": "securepass-vault",
+  "version": 2,
+  "vaultId": "d2d1c8fd-a007-4ad2-87f7-0092208d8692",
+  "revision": "bdba847f-7a6f-4f7a-814a-010f1a8cbdd9",
+  "parents": [],
+  "keyEpoch": "bad7c897-121f-4b27-8a51-8f0f837bfbce",
+  "updatedAt": "2026-12-31T01:55:05.390Z",
+  "kdf": {
+   "name": "PBKDF2",
+   "iterations": 600000,
+   "salt": "jBj1DRzSB6DGYjT5f+FpCA=="
+  },
+  "wrappedKey": {
+   "iv": "PVb3Ob1IhYJ+sczZ",
+   "ciphertext": "gWM47kmHzREA6lirjVoEvgeyTKKuB+lwAFDYOnTBy8qah1uT9t5acgy7YVxlV5TE"
+  },
+  "data": {
+   "iv": "XZbojU/hAmOyGoyl",
+   "ciphertext": "q89vyTCRhfza62eHBUXiCj1KAmR7Z68m+aHV6Q9QOYLnNfaKMtTeore9uMvEj62i3jMz6qA+TuegBYxwI+3b9RzynoHTAvkZNNXI8kh6FSDI+MCKhcMkrIKMV+RR+1D6JgTKpZ3Sr+n7UTZOczYDaEYOpoR4FK7S4uYMYxk3Hu0MznhujdTNMTF05PGtUsq6DI4M0jjpa14pVJluh7XcPiO0XIQvxANfJBXKc+uDGQXGxw1Sx+9z0uZKwqTaA7tY154Q2IUN7EdcFI3CqJJU1DzrCufqM4FqeMbiUxQtKmvLdCRVtXj/ByejXKDDjDxQYqdEvGEeGwv0Ta/Pd8ZRL+Ch3acalf2/DklR00eOvqdLXpGzCXw9k0acuQHpAMxYf10BiHTg6foeaKQ0Lslff4vfC2/3bVoxXCTGmALxGlIW9KGcXbWTN5FCYvd9eDzE6KwqNtSNwUSwS7PQBvNRuDVtNR6wK1ehVaA+VkLno4siTxwpuPbdcOtra/XxgmZTTeiRFvG7J1Z20FQaXO3C4fahwncbyOMKieRtgvZi2UF1QjDm8lc0jFeMxJya/ZoDHEnkG2WD0Bgwj+em7dtsM6pLaTLO42ykIybgVobdi5oaSM3orUns2l6fr6IC9wDt"
+  }
+ }
+}

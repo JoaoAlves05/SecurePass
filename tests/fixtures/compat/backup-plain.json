@@ -1,0 +1,25 @@
+{
+ "kind": "securepass-vault-backup",
+ "version": 1,
+ "exportedAt": "2026-12-31T01:55:07.844Z",
+ "entries": [
+  {
+   "id": "alpha",
+   "site": "https://alpha.example",
+   "username": "alpha-user",
+   "password": "Fictional alpha secret 1!",
+   "notes": "Notes for alpha",
+   "createdAt": "2026-05-01T10:00:00.000Z",
+   "updatedAt": "2026-05-02T10:00:00.000Z"
+  },
+  {
+   "id": "unicode",
+   "site": "https://unicode.example",
+   "username": "utilizador-çãé",
+   "password": "Fictional unicode secret 1!",
+   "notes": "Linha 1\nLinha 2 — 漢字",
+   "createdAt": "2026-05-01T10:00:00.000Z",
+   "updatedAt": "2026-05-02T10:00:00.000Z"
+  }
+ ]
+}

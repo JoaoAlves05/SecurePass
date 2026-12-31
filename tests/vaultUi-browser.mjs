@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('../', import.meta.url));
+const profile = await mkdtemp(`${tmpdir()}/securepass-vault-ui-`);
+const PASS = 'Fictional vault interface master 123!';
+let context;
+async function send(page, type, data = {}) {
+  const result = await page.evaluate(({ type, data }) => chrome.runtime.sendMessage({ type, ...data }), { type, data });
+  assert.equal(result.ok, true, `${type}: ${result.error}`); return result;
+}
+try {
+  context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, '--no-sandbox'] });
+  let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent('serviceworker');
+  const page = await context.newPage(); const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(`chrome-extension://${worker.url().split('/')[2]}/popup/popup.html`);
+  await send(page, 'INITIALIZE_VAULT', { passphrase: PASS });
+  for (const [site, username, notes] of [['https://alpha.example', 'first-user', ''], ['https://beta.example', 'Second-User', ''], ['https://gamma.example', 'third', 'recovery codes in the drawer']]) {
+    await send(page, 'STORE_CREDENTIAL', { entry: { site, username, notes, password: 'Fictional listed secret 1!' } });
+  }
+  await page.reload();
+  await page.locator('#tab-vault').click();
+  const items = page.locator('.vault-item');
+  const shows = async (count, text) => {
+    await page.waitForFunction(count => document.querySelectorAll('.vault-item').length === count, count);
+    if (text) assert.match(await items.first().textContent(), text);
+  };
+  await shows(3);
+  await page.locator('#searchToggle').click();
+  const search = page.locator('#vaultSearch');
+  await search.fill('BETA'); await shows(1, /beta\.example/);
+  await search.fill('second-user'); await shows(1, /Second-User/);
+  await search.fill('drawer'); await shows(1, /gamma\.example/);
+  await search.fill('Fictional listed secret'); await page.locator('#vaultList').waitFor({ state: 'hidden' });
+  await search.fill('nothing matches this'); await page.locator('#vaultList').waitFor({ state: 'hidden' });
+  await search.fill(''); await shows(3);
+  await search.fill('alpha'); await shows(1);
+  await page.locator('#searchToggle').click(); await shows(3);
+  assert.equal(await search.inputValue(), '');
+
+  await page.locator('#tab-tester').click();
+  const input = page.locator('#passwordInput');
+  const rating = () => page.evaluate(() => ({ verdict: document.querySelector('#strengthVerdict').textContent, width: parseFloat(document.querySelector('#strengthBar').style.width) }));
+  await input.fill('short');
+  const weak = await rating(); assert.equal(weak.verdict, 'Weak');
+  await input.fill('kW7!pZ2#mQ9$vB4&nH6*jL8?');
+  const excellent = await rating(); assert.equal(excellent.verdict, 'Excellent');
+  assert.ok(excellent.width > weak.width);
+  assert.deepEqual(errors, []);
+  console.log('Vault interface passed: search by site, username and notes (never by password), reset on close, and the strength meter rating and bar.');
+} finally { await context?.close(); await rm(profile, { recursive: true, force: true }); }

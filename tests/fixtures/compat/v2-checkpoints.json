@@ -1,0 +1,74 @@
+{
+ "record": {
+  "kind": "securepass-vault",
+  "version": 2,
+  "vaultId": "4be16476-364a-4b81-891b-cfb584383fac",
+  "revision": "e100d957-2804-4044-8f0e-38b83ae6462d",
+  "parents": [
+   "6d43518f-3f45-4ff1-90c9-dbf734e0583a"
+  ],
+  "keyEpoch": "96a8e1d3-01be-4fa5-99fc-c184f0a1343e",
+  "updatedAt": "2026-12-31T01:55:07.447Z",
+  "kdf": {
+   "name": "PBKDF2",
+   "iterations": 600000,
+   "salt": "LThY5ENtMuuZbZCUrr5bdg=="
+  },
+  "wrappedKey": {
+   "iv": "jNKFyYWW2VmohJOI",
+   "ciphertext": "Tu0cd8Al3yuUgQqzeWcKwCgOlQiAw8yx9tr5masawRmi4YFxIGsZdly8HK/C0t9n"
+  },
+  "data": {
+   "iv": "CS0V/d0jYvyuXHoZ",
+   "ciphertext": "d2O0WQ0hbApysOpQR3mwo0fR4Hin18Rxs+AYtI79mYAFZSFC3xBQuLOZPu4UtNS3SB+7KvbbOfAAI7CSy12rxJa6tPlgC2hmxFBf/YJW4fBevbRIlY8hBIeFlczN0DxJ4PP2Rwq1vWOPoXz+oFpiHL6L1wzljSbyWzlLRaJe2xFSJ97tmK+KrdOmqQHltul4yBNBDLoeYa4XSn40/0uhJK6W3FIlYdvnYIvUnVNJhbOwoLuevrlOLJ6DVius4xNczk3sAwbt5dYMOYZXPsdgFRCT+aUDiB/ON8heWxontVvNY/eLJrDdfs5Fq4CB7lSDCTnHUP3kuPduAAk1gW/QTiORFh8AoNEsdCtl1YDaMwG7St9KxkOiYZSRDmUdp3U9uAOBJEP5RVYQJnWw7IK6JysvqwwpNscHjPnTlIgEwSDWI/eHxntSpFsbmFahwR2wX1xHz+14mWDexS1ZqX5JZSfl3885dKoUjoyzsZ01v6lojBYsQnGnopCU2tZrrhdIkRW9D7harAzQmAclGThN0FjK3RLqwccGjKgoLX6knfrpSBaew/tFBf+yL24NesSZtPMjGn2D+t3v4ZsKUzKvJj1jzSnvflbRhGStLvAFfCa3Djrr6B6NTXUMoR8u7UJLlLKs2RXTZhoI2w9TCtLpAfPSrHEUTtUWyERMhfy6+ppDlJMTeol1bJef4zn/x3Ad9BhUVdG3LiRXn3Tm1X/lY+Oind75focOODRvsA=="
+  }
+ },
+ "recovery": [
+  {
+   "kind": "securepass-vault",
+   "version": 2,
+   "vaultId": "4be16476-364a-4b81-891b-cfb584383fac",
+   "revision": "78cc9b30-65d8-47bf-89ed-d5c9e4399171",
+   "parents": [
+    "6d43518f-3f45-4ff1-90c9-dbf734e0583a"
+   ],
+   "keyEpoch": "96a8e1d3-01be-4fa5-99fc-c184f0a1343e",
+   "updatedAt": "2026-12-31T01:55:06.800Z",
+   "kdf": {
+    "name": "PBKDF2",
+    "iterations": 600000,
+    "salt": "LThY5ENtMuuZbZCUrr5bdg=="
+   },
+   "wrappedKey": {
+    "iv": "jNKFyYWW2VmohJOI",
+    "ciphertext": "Tu0cd8Al3yuUgQqzeWcKwCgOlQiAw8yx9tr5masawRmi4YFxIGsZdly8HK/C0t9n"
+   },
+   "data": {
+    "iv": "XLidbacfI4qMQWVR",
+    "ciphertext": "T2hLCyGT41vjWoNCIJNmUBqYslTLHt/MAZ7/tJ47W2bnh+K7bhYYeCVSaMYmSCb17WGRnRwvuvmMT9r3F29l8AScjkr5g3Vy/3Chu5fYTjQZ+n0ABZhVdfKPqbkQ/ZSUZRueuDa8vxVNh18aYkQzd8ouTrzbrMF5rtpLfv7Z8hERq8c5Ij9Ut50ooGCAxkngpWf6Rd6eKXB4tyaPsE3etgljVZmMy1dXaZrvsw2NSoFC0b+Bqih+O9gIOjvVhfQ3rpqU0/nJntpFB0XSqCsNLq2PyHK9JUYNhSul51C43cAv1R7kfDIbQIK4Gd5vhQE9QPUfMC4m11Zq1m/yP29UvTCbrWQKUrrkPBaVRlJHS4TrVKtNXQb4NpAlkTMs8rwfPigvcmdzOcDaaE4snUNO6f8BDoohp6T5KyoK/ccHJiauVJqwYTlUdT8Gdt9gPXWC2gYYbtRAI0dJRl/dGMiEjs6/b4kxdemBEMxklN53c9QIx6Bc2DSmeysmsCAQ4RwKLsZGxyI+YQQ+zPwxjbqUGPkTnnwpfINVoeUKRhYy7zFa0FMTAk0299XTf5mYuAmMgo/Cz0NSAINICaOidsJKkHNxbc4NwsUYoSD5mpcEVzqmdj5M3uzO+K6i/bOAjRWTFTAraU81WUnKiLpCAIWR3QMV5fcYy4dAInB6dL+Fze5wuYDReMM3BJWMOz5NlXt6VymNxmM26Pi5EdI1E7ER9HkuY2D8WOYuEMhUXn41coN6nXJ3bqXFQOmKcoxlT0aYnvBi9FNhZfseaRhn8hMlsOGl2QSbDoZpVUUBXz5mZQfrrr9KhC6bc2oQ5/XwPmUU/clxetZE26N7EajFIejDU1Zdzzh/8PHjCU0QqF+aHfdXFYw6UQK35g1LI5AmyqpjCy5OB501QzZWKJD/mAAV1xUDHbzlmHCbOWJuEY4ujN/LskfRLuqFgqzP2HSRgw+CNbBoNYp2BZ8Tmm+XWBEF/717kKQngAlyJC0du1SIcmUl0sxto1KzMDO2CkOVSg=="
+   }
+  },
+  {
+   "kind": "securepass-vault",
+   "version": 2,
+   "vaultId": "4be16476-364a-4b81-891b-cfb584383fac",
+   "revision": "abcebebd-c0ed-4a77-8394-69e3e5724e01",
+   "parents": [],
+   "keyEpoch": "8a1b23d8-e15c-4893-9011-1c00012b9bf1",
+   "updatedAt": "2026-12-31T01:55:06.810Z",
+   "kdf": {
+    "name": "PBKDF2",
+    "iterations": 600000,
+    "salt": "YMAY17kuuVZuXOnQt5XPiw=="
+   },
+   "wrappedKey": {
+    "iv": "5WMOaGZW4pwbjAsS",
+    "ciphertext": "ZePWVxegBas1FdZl3LrIk+D2VG21a595DH+fgwxTx2ySZl+gm93fCXEVSUoS9/Ty"
+   },
+   "data": {
+    "iv": "LotUGIUaJZ5Vj99X",
+    "ciphertext": "+jKoOCSqPqi0r7SLQ2xXfAXu7OOVYDuF3aYo9dQyZ1VnXzEQyOfWcUzAwb/F22z7Os/5Wa4ikAKgZvxhGE8KLDuSCFSxodRmzgAZEFGrp4CgIp9VzigLcu0bGTbGGCl2IiZtC4MaLGhNy13CDSjTwjYpW+487zFa2HutDuxbS4ohZOi5HSdVkocZ22t5yskKO5KTLs+8DZ8DAFTRaGu6iWVS9m7teZCeXrLLJAl8L0gJ/zWZw6gPsCoCIeRWRen93sYb0ofOydJKQ4pdishN9iUK2rpp3H5ZWWuLyv9O4K69Z1+3GYMMLD2JZzmK+WloZo4QAOxi9c/Ih5dP2K1cCw7fmDgKdgkALevChbzFDZVu64BqgSGExFFUp7iAJg6qB/q00HYaDv0FAxluLb/G8US0BNpbgv21EQ4tnI1EkFF7nD7r0HlQ9g=="
+   }
+  }
+ ]
+}

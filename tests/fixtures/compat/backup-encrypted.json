@@ -1,0 +1,16 @@
+{
+ "kind": "securepass-encrypted-backup",
+ "version": 1,
+ "createdAt": "2026-12-31T01:55:07.843Z",
+ "kdf": {
+  "name": "PBKDF2",
+  "hash": "SHA-256",
+  "iterations": 600000,
+  "salt": "uKomSBaaLzBFIHJdAXrI9w=="
+ },
+ "cipher": {
+  "name": "AES-GCM",
+  "iv": "j6S/b8sKpb8zNXqL",
+  "ciphertext": "bzp96ml4ruFEEPp1BiAHGJwWR/1JOHrl+z7BagXUWCQUcTpfikdeNXCCY29a3qvDbZcZG/tR3fC5l0eL6MW/HdHkAa0KuEvDM5Fv0fy0jD5451bvQAt9dXkFlGnAQN2fJFjh3rEY657qq0CIaM948Ym+YqijwyuaAqeiNwVajqyoCDAqEtIfQjBlkpGGL7DfuqOMbGxQOHAoFssC/JJFCvLowSTx1uR6ciw+4VZjDJMIdmSqjQMcfCBbHL/Ra/AwW/Fig3Ubg/sLo5uIffvz8Q/CCO/9NYN3L7tnDQwpgqIVO8tkb+5NKyfdk1CYyKXI7z4kd5RlvH1x2SwVx6InNzZ2sbpHza06UT4XB+RJpfCFnMXDIinCoi6r0URyxj7jSO/UauyWiGn3d3qNiZxjYvqzw/gzaag5fKglWER4eDmUddPo5RtwcG2xL/q9eJGFnWKjILI7dBvYQatU9N/5JLaoZJhl2V8I2KXhPIh1MmmHAvR/yILu+/Rd09cRtzsf4tKSq8h9i/L5sZZrmP48OMLIqXiFmX5+FJmloxUS/ZP6W0NUqm1XqP1AlqCAA6biFMsib/f3Ob/n3Zz5pBbsTVJNx8cDWTnq4sWSDF4CpDndD0Uc1i1MXgRK20tdNdstUw+3kWm2Kp7xmrjruAPNgmTy/RYYoMnOULXG8FSQT8ppYgZhmzPCasv33jSGDibhGhx7mxyNGEUx5bAJKSqN6WA3k7rJ0Xif9iS9pURgZWKMZj421g=="
+ }
+}
