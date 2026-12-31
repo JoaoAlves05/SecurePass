@@ -85,16 +85,6 @@ try {
   const contents = await page.evaluate(async ({ data, password }) => (await (await import('../src/backupCrypto.js')).decryptBackupPayload(data, password)).entries, { data, password: BACKUP });
   assert.equal(contents.length, 2);
 
-  const first = page.locator('[data-snapshot-action="export"]').first(); const selectedId = await first.getAttribute('data-snapshot-id');
-  await first.click(); await dialog(page, 'Export saved version');
-  assert.match(await page.locator('#operationSummary').textContent(), new RegExp(selectedId.slice(0, 8)));
-  assert.equal(await page.locator('#operationFields input').count(), 0);
-  await capture(page, 'saved-version-export-dark'); await cancel(page);
-  await first.click(); await dialog(page, 'Export saved version');
-  const [snapshotDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#operationConfirm').click()]);
-  const snapshot = JSON.parse(await readFile(await snapshotDownload.path(), 'utf8')); await idle(page);
-  assert.equal(snapshot.snapshots[0].revision, selectedId);
-
   await page.locator('[data-snapshot-action="review"]').first().click(); await page.locator('#checkpointReviewFullRestore').click(); await dialog(page, 'Restore whole vault');
   assert.equal(await page.locator('#operationFields input[type="password"]').count(), 0);
   assert.match(await page.locator('#operationDescription').textContent(), /master password.*stay the same/);
@@ -115,5 +105,5 @@ try {
   await page.goto(`${popup}?manage=1#backupsSection`); await page.setViewportSize({ width: 1060, height: 800 });
   await page.locator('#exportVault').click(); await dialog(page, 'Export encrypted backup'); await fit(page); await capture(page, 'export-management-dark'); await cancel(page);
   assert.deepEqual(errors, []);
-  console.log('Backup dialogs passed: popup light/dark at 320–400px, short-height actions, keyboard/cancel, password masking/error recovery, real encrypted and selected-version downloads, restore, progress/exclusivity and management tab.');
+  console.log('Backup dialogs passed: popup light/dark at 320–400px, short-height actions, keyboard/cancel, password masking/error recovery, a real encrypted download, restore, progress/exclusivity and management tab.');
 } finally { await context?.close(); await rm(profile, { recursive: true, force: true }); }

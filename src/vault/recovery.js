@@ -1,6 +1,5 @@
 import { withVaultOperation } from './queue.js';
-import { createRecord, decryptRecord, encryptEntries, validateRecord } from './crypto.js';
-import { formatProblem } from './format.js';
+import { decryptRecord } from './crypto.js';
 import { validateMaster } from '../validation.js';
 import { writeLocalVaultRecordRaw, readLocalVaultRecordRaw, recordRevision, getStorage, removeStorage, clearStorage, deleteIndexedDb, setStorage } from '../utils/storage.js';
 import { clearHibpCache } from '../hibp.js';
@@ -25,21 +24,6 @@ export async function commitLocalRecovery(next, entries, expectedRecord, epoch) 
   await writeLocalVaultRecordRaw(next.record, recordRevision(expectedRecord));
   await finishLocalRecovery();
   await session.activate(next.record, entries, next.bytes, epoch);
-}
-export function restoreExternalRecord(record, passphrase, expectedRevision) {
-  return withVaultOperation(async epoch => {
-    validateRecord(record); validateMaster(passphrase);
-    const data = await decryptRecord(record, passphrase);
-    const current = await readLocalVaultRecordRaw();
-    // Checked before the restore marker is written.
-    if (current && formatProblem(current)) throw new Error(formatProblem(current));
-    if (expectedRevision !== undefined && recordRevision(current) !== expectedRevision) throw new Error('Vault changed. Review the restore again.');
-    const active = current ? await session.current(current) : null;
-    const next = active
-      ? { record: await encryptEntries(active.record, data.entries, active.bytes, undefined, { allowRestore: true }), bytes: active.bytes }
-      : await createRecord(data.entries, passphrase, { vaultId: record.vaultId, history: data });
-    await commitLocalRecovery(next, data.entries, current, epoch);
-  });
 }
 export function wipeDevice(passphrase, { force = false, confirmation } = {}) {
   return withVaultOperation(async epoch => {

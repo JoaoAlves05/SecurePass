@@ -197,11 +197,6 @@ try {
   await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
   assert.equal((await send(page, 'VAULT_STATUS')).status.revision, beforeRepeatedImport);
   assert.deepEqual((await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots, historyBeforeRepeatedImport);
-  await page.locator('[data-snapshot-action="export"]').first().click(); await title(page, 'Export saved version');
-  const [snapshotDownload] = await Promise.all([page.waitForEvent('download'), submit(page)]);
-  const snapshotData = JSON.parse(await readFile(await snapshotDownload.path(), 'utf8'));
-  assert.equal(snapshotData.kind, 'securepass-encrypted-recovery');
-  assert.equal(snapshotData.snapshots.length, 1);
   await page.waitForFunction(() => !document.querySelector('#managementActivity').textContent);
   const beforeReset = (await send(page, 'LIST_CREDENTIALS')).entries;
   await section(page, 'generalSection');
@@ -250,10 +245,11 @@ try {
   await fill(page, 'password', PASS); await fill(page, 'confirmation', PASS); await submit(page);
   await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
   assert.equal((await send(page, 'VAULT_STATUS')).status.unlocked, true);
-  await upload(page, snapshotData); await title(page, 'Choose a recovery snapshot'); await submit(page);
-  await title(page, 'Restore saved version'); await fill(page, 'password', PASS); await submit(page);
-  await page.waitForFunction(() => !document.querySelector('#operationDialog').open && !document.querySelector('#managementActivity').textContent);
-  assert.ok((await send(page, 'LIST_CREDENTIALS')).entries.length > 0);
+  // A recovery file from an earlier version is refused by name and changes nothing.
+  await upload(page, { kind: 'securepass-encrypted-recovery', version: 1, snapshots: [] });
+  await page.waitForFunction(() => /recovery file from an earlier version/.test(document.querySelector('#toast').textContent));
+  await page.waitForFunction(() => !document.querySelector('#managementActivity').textContent);
+  assert.equal((await send(page, 'LIST_CREDENTIALS')).entries.length, 0);
   await section(page, 'securitySection');
   await send(page, 'LOCK_VAULT');
   assert.equal((await send(page, 'VAULT_STATUS')).status.unlocked, false);
@@ -416,7 +412,7 @@ try {
   await managementTab.locator('#securitySection').waitFor({ state: 'visible' });
   await managementTab.close();
   assert.deepEqual(errors, []);
-  console.log('Hierarchical Settings passed: list/detail/sidebar navigation, keyboard/back/history/scroll/focus, tab transfer, light/dark layouts at 320–1600px, readable cache state, preferences/reset/cache, encrypted backup and version downloads, import/conflicts, local/archive restores and deduplication, archive/entry cleanup, device erasure and inline password/virtual-PRF master rotation with biometric revocation.');
+  console.log('Hierarchical Settings passed: list/detail/sidebar navigation, keyboard/back/history/scroll/focus, tab transfer, light/dark layouts at 320–1600px, readable cache state, preferences/reset/cache, encrypted backup download, import/conflicts and deduplication, recovery-file refusal, entry cleanup, device erasure and inline password/virtual-PRF master rotation with biometric revocation.');
 } catch (failure) {
   for (const page of context?.pages() || []) {
     console.error(await page.evaluate(() => ({ error: document.querySelector('#operationError')?.textContent, activity: document.querySelector('#managementActivity')?.textContent, toast: document.querySelector('#toast')?.textContent, empty: document.querySelector('#backupEmptyState')?.hidden, messages: globalThis.settingsMessageTrace?.slice(-20) })).catch(() => ({ pageUnavailable: true })));

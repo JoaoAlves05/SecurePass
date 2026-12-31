@@ -1,10 +1,9 @@
 import * as vault from '../cryptoVault.js';
 import { createVaultBackup, validateMaster, validateBackupPassword, validateString, validateEntry } from '../validation.js';
 import { encryptBackupPayload } from '../backupCrypto.js';
-import { restoreExternalRecord, wipeDevice } from '../vault/recovery.js';
+import { wipeDevice } from '../vault/recovery.js';
 
 import { previewBackup, commitBackup } from '../vault/backupService.js';
-import { recoveryExportInventory, exportRecoverySnapshot } from '../vault/recoveryExport.js';
 import { masterAuthorizationOwner, cancelMasterAuthorization } from '../vault/masterAuthorization.js';
 import { withVaultLock } from '../vault/queue.js';
 import { checkpointStatus, unlockCheckpoint, previewCheckpoint, recoverCheckpoint, removeCheckpoints, clearCheckpointPreviews } from '../vault/checkpoints.js';
@@ -42,14 +41,11 @@ export const vaultHandlers = new Map([
   }],
   ['PREVIEW_BACKUP', async m => previewBackup(m.data, m.backupPassword, m.strategy)],
   ['COMMIT_BACKUP', commitBackup],
-  ['PREVIEW_RECOVERY_EXPORT', recoveryExportInventory],
-  ['EXPORT_RECOVERY_SNAPSHOT', exportRecoverySnapshot],
   ['CLEAR_VAULT_ENTRIES', async m => {
     await vault.clearVaultEntries(m.passphrase, m.expectedRevision);
     return {};
   }],
   ['WIPE_DEVICE', async m => { await wipeDevice(m.passphrase, { force: m.force === true, confirmation: m.confirmation }); return {}; }],
-  ['IMPORT_RECOVERY', async m => { await restoreExternalRecord(m.record, m.passphrase, m.expectedRevision); return {}; }],
   ['RECOVERY_ARCHIVE_STATUS', async () => ({ snapshots: await checkpointStatus() })],
   ['UNLOCK_CHECKPOINT', async m => unlockCheckpoint(validateString(m.id, 80, 'checkpoint', true), validateMaster(m.passphrase), m.expectedRevision)],
   ['PREVIEW_CHECKPOINT', async (m, s) => previewCheckpoint(validateString(m.id, 80, 'checkpoint', true), m.mode, masterAuthorizationOwner(m, s))],

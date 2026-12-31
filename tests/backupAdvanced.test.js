@@ -9,6 +9,7 @@ const recovery = await import('../src/vault/recovery.js');
 const crypt = await import('../src/vault/crypto.js');
 const PASS = 'Disposable review master 123!';
 const entry = (id, password = 'Disposable secret') => ({ id, site: 'https://example.com', username: 'account', password, notes: '' });
+const session = await import('../src/vault/session.js');
 beforeEach(async () => { await vault.lockVault(); resetStorage(); });
 
 test('an unversioned record cannot leave a recovery marker or invalid checkpoint', async () => {
@@ -18,7 +19,6 @@ test('an unversioned record cannot leave a recovery marker or invalid checkpoint
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ entries: [entry('legacy')] })));
   const legacy = { salt: crypt.encodeKey(salt), iv: crypt.encodeKey(iv), ciphertext: crypt.encodeKey(ciphertext), iterations: crypt.ITERATIONS, vaultId: { malformed: true } };
   await assert.rejects(crypt.decryptRecord(legacy, PASS), /not in a format SecurePass opens/);
-  await assert.rejects(recovery.restoreExternalRecord(legacy, PASS), /not in a format SecurePass opens/);
   assert.equal(await storage.readLocalVaultRecordRaw(), null);
   assert.equal(areas.local.localRestorePending, undefined);
   const active = await crypt.createRecord([entry('active')], PASS);
@@ -113,14 +113,15 @@ test('recovery rejects a wrong historical password and a changed destination wit
 test('a failed recovery transaction preserves the old vault and reconciles', async () => {
   await vault.initializeVault(PASS);
   const before = await storage.readLocalVaultRecordRaw();
-  const restored = await crypt.createRecord([entry('restored')], PASS);
+  const { bytes } = await crypt.decryptRecord(before, PASS);
+  const next = { record: await crypt.encryptEntries(before, [entry('restored')], bytes), bytes };
   const { IDBObjectStore } = await import('fake-indexeddb'); const original = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (...args) {
     const request = original.apply(this, args);
     if (args[1] === 'securepassVault') request.addEventListener('success', () => this.transaction.abort());
     return request;
   };
-  try { await assert.rejects(recovery.restoreExternalRecord(restored.record, PASS, before.revision), /aborted/); }
+  try { await assert.rejects(recovery.commitLocalRecovery(next, [entry('restored')], before, session.generation()), /aborted/); }
   finally { IDBObjectStore.prototype.put = original; }
   await recovery.reconcileLocalRecovery();
   assert.deepEqual(await storage.readLocalVaultRecordRaw(), before);

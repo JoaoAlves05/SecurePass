@@ -40,7 +40,7 @@ export function renderCheckpoints(snapshots) {
       row.append(differences);
     }
     const actions = document.createElement('div'); actions.className = 'snapshot-actions';
-    const choices = item.unsupported ? [['remove', 'Remove']] : [['review', locked ? 'Unlock to review' : 'Review checkpoint'], ['export', 'Export'], ['remove', 'Remove']];
+    const choices = item.unsupported ? [['remove', 'Remove']] : [['review', locked ? 'Unlock to review' : 'Review checkpoint'], ['remove', 'Remove']];
     for (const [action, label] of choices) {
       const button = document.createElement('button'); button.type = 'button'; button.className = `${action === 'review' ? 'primary' : 'secondary'} compact-btn`;
       button.textContent = label; button.dataset.snapshotId = item.id; button.dataset.snapshotAction = action;

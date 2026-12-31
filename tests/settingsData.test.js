@@ -53,12 +53,6 @@ test('SC39: stable snapshot IDs survive history reordering', async () => {
   const selected = (await vault.recoveryStatus())[0]; await vault.storeCredential(entry('c'));
   await vault.restoreRecovery(selected.id, PASS); assert.deepEqual((await vault.listCredentials()).map(e => e.id), ['a']);
 });
-test('SC40: a snapshot export is independently importable and uses a stable ID', async () => {
-  await vault.initializeVault(PASS); await vault.storeCredential(entry('a'));
-  const { snapshots } = await vaultHandlers.get('RECOVERY_ARCHIVE_STATUS')();
-  const { data } = await vaultHandlers.get('EXPORT_RECOVERY_SNAPSHOT')({ id: snapshots[0].id });
-  assert.equal(data.snapshots.length, 1); assert.equal('sync' in data, false); assert.ok(JSON.stringify(data).length < 16 * 1024 * 1024);
-});
 test('SC41: force erase works with damaged local data; confirmation is mandatory', async () => {
   await vault.initializeVault(PASS);
   const record = await storage.readLocalVaultRecordRaw(); await storage.writeLocalVaultRecordRaw({ ...record, data: { ...record.data, ciphertext: 'invalid' } }, record.revision);

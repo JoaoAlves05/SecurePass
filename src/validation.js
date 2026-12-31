@@ -4,6 +4,8 @@ import { masterRefusal } from './strength/blocklist.js';
 export const MAX_LENGTHS = { site: 255, username: 255, password: 1024, notes: 4096, id: 64 };
 export const BACKUP_VERSION = 1;
 export const MAX_IMPORT_BYTES = 16 * 1024 * 1024;
+export const RECOVERY_FILE_KIND = 'securepass-encrypted-recovery';
+export const RECOVERY_FILE_MESSAGE = 'This is a recovery file from an earlier version of SecurePass, which only imports backups now. Nothing was changed.';
 export const MAX_ENTRIES = 5000;
 export const MAX_VAULT_BYTES = 3 * 1024 * 1024;
 
@@ -59,6 +61,7 @@ export function createVaultBackup(entries) {
 
 export function validateImportData(data) {
   if (!data || typeof data !== 'object' || new TextEncoder().encode(JSON.stringify(data)).length > MAX_IMPORT_BYTES) throw new Error('Invalid or oversized backup.');
+  if (data.kind === RECOVERY_FILE_KIND) throw new Error(RECOVERY_FILE_MESSAGE);
   if (data.version !== undefined && data.version !== BACKUP_VERSION) throw new Error('Unsupported backup version.');
   if (data.kind !== undefined && data.kind !== 'securepass-vault-backup') throw new Error('Unsupported backup kind.');
   const entries = Array.isArray(data) ? data : data.entries || data.vault?.entries;

@@ -7,7 +7,6 @@ const vault = await import('../src/cryptoVault.js');
 const history = await import('../src/vault/checkpoints.js');
 const storage = await import('../src/utils/storage.js');
 const crypt = await import('../src/vault/crypto.js');
-const { restoreExternalRecord } = await import('../src/vault/recovery.js');
 const { authorizeMessage } = await import('../src/security/messages.js');
 const PASS = 'Disposable current master 123!';
 const NEXT = 'Disposable replacement master 456!';
@@ -183,22 +182,6 @@ test('sessions without valid authentication metadata require identity verificati
   delete areas.session.vaultSessionV2.vaultId;
   await vault.keepAlive();
   assert.equal((await history.previewCheckpoint(selected, 'vault', OWNER)).requiresAuthentication, true);
-});
-
-test('external recovery contents do not replace an existing vault password', async () => {
-  const external = await crypt.createRecord([entry('older')], OLD);
-  await restoreExternalRecord(external.record, OLD, (await vault.vaultStatus()).revision);
-  await vault.lockVault(); await vault.unlockVault(PASS);
-  assert.equal((await vault.listCredentials())[0].id, 'older');
-  await assert.rejects(vault.unlockVault(OLD));
-});
-
-test('restoring a version from a file also preserves the active local password', async () => {
-  const external = await crypt.createRecord([entry('external')], OLD);
-  await restoreExternalRecord(external.record, OLD, (await vault.vaultStatus()).revision);
-  await vault.lockVault(); await vault.unlockVault(PASS);
-  assert.equal((await vault.listCredentials())[0].id, 'external');
-  await assert.rejects(vault.unlockVault(OLD));
 });
 
 test('single-entry recovery leaves unrelated newer entries, and password intact', async () => {

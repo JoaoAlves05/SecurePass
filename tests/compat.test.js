@@ -6,11 +6,9 @@ installChrome();
 const vault = await import('../src/cryptoVault.js');
 const storage = await import('../src/utils/storage.js');
 const checkpoints = await import('../src/vault/checkpoints.js');
-const { restoreExternalRecord } = await import('../src/vault/recovery.js');
 const { previewBackup, commitBackup } = await import('../src/vault/backupService.js');
 const { decryptRecord } = await import('../src/vault/crypto.js');
 const { UNSUPPORTED_FORMAT } = await import('../src/vault/format.js');
-const { scanRecoveryArchive } = await import('../src/recoveryArchive.js');
 
 beforeEach(async () => { await vault.lockVault(); resetStorage(); });
 
@@ -143,24 +141,6 @@ for (const [name, password] of [['backup-encrypted.json', BACKUP], ['backup-plai
   });
 }
 
-test('recovery-archive.json: a file holding Chrome Sync copies is refused and changes nothing', async () => {
-  await vault.initializeVault(MASTER);
-  const before = await stored(); const history = await storage.readRecoveryRecords();
-  const data = await fixture('recovery-archive.json');
-  await assert.rejects(scanRecoveryArchive(new Blob([JSON.stringify(data)])), /Chrome Sync copies/);
-  assert.deepEqual(await stored(), before);
-  assert.deepEqual(await storage.readRecoveryRecords(), history);
-});
-
-test('recovery files written by the previous version, with an empty sync list, are still restorable', async () => {
-  const data = { ...await fixture('recovery-archive.json'), sync: [] };
-  const archive = await scanRecoveryArchive(new Blob([JSON.stringify(data)]));
-  assert.equal(archive.snapshots.length, 1);
-  await restoreExternalRecord(await archive.readSnapshot(archive.snapshots[0].id), MASTER, null);
-  await vault.lockVault(); await vault.unlockVault(MASTER);
-  assert.deepEqual(ids(await vault.listCredentials()), ['alpha', 'gone', 'unicode']);
-});
-
 // The unversioned layout and v3 are no longer opened. They stay exactly as stored.
 for (const [name, record] of [['legacy-vault.json', data => data], ['v3-vault.json', data => data.record]]) {
   test(`${name}: every way of opening or replacing it is refused without changing it`, async () => {
@@ -178,21 +158,10 @@ for (const [name, record] of [['legacy-vault.json', data => data], ['v3-vault.js
     const backupFile = await fixture('backup-encrypted.json');
     await assert.rejects(previewBackup(backupFile, BACKUP, 'keep-both'), refused);
     const other = await fixture('v2-vault.json');
-    await assert.rejects(restoreExternalRecord(other.record, MASTER, undefined), refused);
     await assert.rejects(storage.writeLocalVaultRecordRaw(other.record, undefined), refused);
     assert.deepEqual(await stored(), original);
     assert.deepEqual(await storage.readRecoveryRecords(), []);
     assert.equal(areas.local.localRestorePending, undefined);
-  });
-
-  test(`${name}: restoring it over nothing or over a current vault is refused`, async () => {
-    const original = record(await fixture(name));
-    await assert.rejects(restoreExternalRecord(original, MASTER, null), new RegExp(UNSUPPORTED_FORMAT));
-    assert.equal(await stored(), null);
-    await vault.initializeVault(MASTER);
-    const before = await stored();
-    await assert.rejects(restoreExternalRecord(original, MASTER, before.revision), new RegExp(UNSUPPORTED_FORMAT));
-    assert.deepEqual(await stored(), before);
   });
 
   test(`${name}: kept as a checkpoint it can only be removed`, async () => {
@@ -208,10 +177,5 @@ for (const [name, record] of [['legacy-vault.json', data => data], ['v3-vault.js
     assert.deepEqual(await stored(), active);
     await checkpoints.removeCheckpoints(MASTER, active.revision, item.id);
     await vault.changeMasterPassword(MASTER, NEXT);
-  });
-
-  test(`${name}: a recovery file holding it is refused by name`, async () => {
-    const data = { kind: 'securepass-encrypted-recovery', version: 1, snapshots: [record(await fixture(name))] };
-    await assert.rejects(scanRecoveryArchive(new Blob([JSON.stringify(data)])), /format SecurePass does not open/);
   });
 }

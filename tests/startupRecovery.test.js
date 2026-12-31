@@ -13,8 +13,9 @@ chrome.action = { setBadgeText: async () => {} };
 
 const vault = await import('../src/cryptoVault.js');
 const storage = await import('../src/utils/storage.js');
-const { createRecord } = await import('../src/vault/crypto.js');
-const { restoreExternalRecord, wipeDevice } = await import('../src/vault/recovery.js');
+const { decryptRecord, encryptEntries } = await import('../src/vault/crypto.js');
+const session = await import('../src/vault/session.js');
+const { commitLocalRecovery, wipeDevice } = await import('../src/vault/recovery.js');
 const PASS = 'Fictional startup recovery master 123!';
 const entry = id => ({ id, site: `https://${id}.example`, username: id, password: `Fictional ${id} secret`, notes: '' });
 let boots = 0;
@@ -28,10 +29,11 @@ beforeEach(async () => { await vault.lockVault(); resetStorage(); await vault.in
 test('a restore interrupted after the vault was written is finished at worker startup', async () => {
   const before = await storage.readLocalVaultRecordRaw();
   areas.local.securepassBiometric = { version: 2, keyEpoch: before.keyEpoch };
-  const restored = await createRecord([entry('restored')], PASS);
+  const { bytes } = await decryptRecord(before, PASS);
+  const next = { record: await encryptEntries(before, [entry('restored')], bytes), bytes };
   const remove = chrome.storage.local.remove;
   chrome.storage.local.remove = () => { throw new Error('Worker stopped'); };
-  try { await assert.rejects(restoreExternalRecord(restored.record, PASS, before.revision), /Worker stopped/); }
+  try { await assert.rejects(commitLocalRecovery(next, [entry('restored')], before, session.generation()), /Worker stopped/); }
   finally { chrome.storage.local.remove = remove; }
   assert.ok(areas.local.localRestorePending);
   await startWorker();
