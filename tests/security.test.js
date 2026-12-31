@@ -53,18 +53,3 @@ test('Google account routes are exclusive to management, including selector fram
     assert.equal(authorizeMessage({ type }, { id: chrome.runtime.id, url: chrome.runtime.getURL('popup/popup.html') }), 'management');
   }
 });
-test('every Drive route, including vault, device, password and kit management, is exclusive to the management page', async () => {
-  const { driveHandlers } = await import('../src/messageHandlers/driveHandlers.js'); const types = [...driveHandlers.keys()].filter(type => type.startsWith('DRIVE_'));
-  assert.ok(types.length >= 24 && types.includes('DRIVE_VAULT_LEAVE') && types.includes('DRIVE_KIT_ACTIVATE'));
-  for (const type of types) {
-    assert.throws(() => authorizeMessage({ type }, content), /Forbidden/, type);
-    for (const path of ['auth/auth.html', 'selector/selector.html']) assert.throws(() => authorizeMessage({ type }, { id: chrome.runtime.id, url: chrome.runtime.getURL(path) }), /Forbidden/, type);
-    assert.equal(authorizeMessage({ type }, { id: chrome.runtime.id, url: chrome.runtime.getURL('popup/popup.html?manage=1') }), 'management', type);
-  }
-});
-test('a pasted recovery code tolerates its label and line breaks and never keeps extra text', async () => {
-  const { kit } = await import('../src/messageHandlers/driveHandlers.js');
-  const code = `SPREC1:${'a'.repeat(8)}-aaaa-aaaa-aaaa-${'a'.repeat(12)}:${'b'.repeat(8)}-bbbb-bbbb-bbbb-${'b'.repeat(12)}:${'c'.repeat(43)}:${'d'.repeat(16)}`;
-  for (const pasted of [code, `  ${code}\n`, `Recovery code\n${code}`, `${code.slice(0, 30)}\n${code.slice(30)}`, `${code.slice(0, 50)} ${code.slice(50)}`, `${code}\r\n`]) assert.equal(kit(pasted), code);
-  assert.equal(kit(`${code}:extra`), code, 'trailing text is dropped, never kept'); assert.equal(kit('not a code'), 'notacode'); assert.notEqual(kit(code.replace('SPREC1', 'SPREC2')), code);
-});

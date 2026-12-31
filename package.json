@@ -18,12 +18,9 @@
     "test:drive-commit-browser": "node tests/driveCommit-browser.mjs",
     "test:signed-protocol-browser": "node tests/signedProtocol-browser.mjs",
     "test:anchored-browser": "node tests/anchoredSelector-browser.mjs",
-    "configure:google": "node scripts/configureGoogle.mjs",
-    "test:google-config-browser": "node tests/googleConfiguration-browser.mjs",
     "test:package-browser": "node tests/package-browser.mjs",
     "test:three-way-browser": "node tests/threeWayMerge-browser.mjs",
     "test:merge-commit-browser": "node tests/mergeService-browser.mjs",
-    "test:drive-review-browser": "node tests/driveReview-browser.mjs",
     "test:recovery-archive-browser": "node tests/recoveryArchive-browser.mjs",
     "test:recovery-export-browser": "node tests/recoveryExport-browser.mjs",
     "test:backup-lock-browser": "node tests/backupLock-browser.mjs",
@@ -34,7 +31,6 @@
     "test:administration-v2-delivery-browser": "node tests/administrationDelivery2-browser.mjs",
     "test:recovery-activation-browser": "node tests/recoveryActivation-browser.mjs",
     "test:authority-adoption-browser": "node tests/authorityAdoption-browser.mjs",
-    "test:drive-vault-browser": "node tests/driveVault-browser.mjs",
     "test:vault-ui-browser": "node tests/vaultUi-browser.mjs"
   },
   "devDependencies": {

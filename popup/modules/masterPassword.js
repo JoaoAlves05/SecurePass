@@ -111,8 +111,6 @@ export function attachMasterPasswordListeners() {
   };
 
   trigger.addEventListener('click', () => {
-    // One vault on several devices has one password; change it where they are managed.
-    if (state.driveLinked) { location.hash = '#advancedSection'; showToast('This vault is shared with your other devices. Use “Change master password everywhere”.', 'info'); return; }
     reset();
     biometricEnabled = false;
     $('masterUseBiometric').hidden = true;

@@ -7,7 +7,6 @@ const { createDriveReviewService } = await import('../src/vault/driveReview.js')
 const { readLocalVaultRecordRaw } = await import('../src/utils/storage.js');
 const { publicationStore: store } = await import('../src/sync/publicationStore.js');
 const { authorizeMessage } = await import('../src/security/messages.js');
-const { driveHandlers } = await import('../src/messageHandlers/driveHandlers.js');
 const { setup } = await import('./helpers/mergeFixture.js');
 const { createSignedRevision } = await import('../src/sync/signedProtocol.js');
 let services;
@@ -113,12 +112,4 @@ test('lock, changed account and replacement preview invalidate older reviews', a
   const third = crypto.randomUUID(); await f.service.preview(f.remote.revision, 'owner', third);
   await vault.lockVault();
   await assert.rejects(f.service.commit(third, 'owner', { a: 'both' }), /locked|cancelled/i);
-});
-test('content/auth/selector contexts cannot call management Drive review routes', async () => {
-  for (const type of ['DRIVE_REVIEW_STATUS', 'DRIVE_REVIEW_INSPECT', 'DRIVE_REVIEW_PREVIEW', 'DRIVE_REVIEW_COMMIT', 'DRIVE_REVIEW_CANCEL']) {
-    for (const url of ['https://example.com/', chrome.runtime.getURL('auth/auth.html'), chrome.runtime.getURL('selector/selector.html')]) {
-      assert.throws(() => authorizeMessage({ type }, { id: chrome.runtime.id, url, origin: new URL(url).origin }), /Forbidden/);
-    }
-  }
-  await assert.rejects(driveHandlers.get('DRIVE_REVIEW_PREVIEW')({ clientId: crypto.randomUUID(), revision: 'remote', token: crypto.randomUUID() }, { id: chrome.runtime.id, url: 'https://example.com/' }), /trusted management/);
 });
