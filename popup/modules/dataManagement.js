@@ -35,7 +35,7 @@ async function restoreRecord(record, selected = record) {
 async function importFile(input) {
   const imported = await readImportFile(input);
   if (imported.kind === 'recovery') {
-    const choice = await requestOperation({ title: 'Choose a recovery snapshot', description: `Snapshots use their historical master passwords. Select one to restore locally.${imported.issues ? ` ${imported.issues} unreadable ${imported.issues === 1 ? 'version was' : 'versions were'} skipped.` : ''}${imported.otherFormat ? ' Versions in a format SecurePass no longer opens are included in that count.' : ''}`, fields: [{ name: 'snapshot', label: 'Snapshot', options: imported.snapshots.map(item => ({ value: item.id, label: snapshotLabel(item) })) }], confirmLabel: 'Review snapshot' });
+    const choice = await requestOperation({ title: 'Choose a recovery snapshot', description: `Snapshots use their historical master passwords. Select one to restore locally.${imported.issues ? ` ${imported.issues} unreadable ${imported.issues === 1 ? 'version was' : 'versions were'} skipped.` : ''}${imported.otherFormat ? ' Versions in a format SecurePass does not open are included in that count.' : ''}`, fields: [{ name: 'snapshot', label: 'Snapshot', options: imported.snapshots.map(item => ({ value: item.id, label: snapshotLabel(item) })) }], confirmLabel: 'Review snapshot' });
     if (choice) {
       const selected = imported.snapshots.find(item => item.id === choice.snapshot);
       const record = await imported.readSnapshot(choice.snapshot);

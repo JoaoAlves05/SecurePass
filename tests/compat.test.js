@@ -204,7 +204,7 @@ for (const [name, record] of [['legacy-vault.json', data => data], ['v3-vault.js
     assert.equal(item.unsupported, true);
     assert.equal(item.needsPassword, undefined);
     await assert.rejects(preview(item.id, 'vault'), new RegExp(UNSUPPORTED_FORMAT));
-    await assert.rejects(vault.changeMasterPassword(MASTER, NEXT), /format SecurePass no longer opens/);
+    await assert.rejects(vault.changeMasterPassword(MASTER, NEXT), /format SecurePass does not open/);
     assert.deepEqual(await stored(), active);
     await checkpoints.removeCheckpoints(MASTER, active.revision, item.id);
     await vault.changeMasterPassword(MASTER, NEXT);
@@ -212,6 +212,6 @@ for (const [name, record] of [['legacy-vault.json', data => data], ['v3-vault.js
 
   test(`${name}: a recovery file holding it is refused by name`, async () => {
     const data = { kind: 'securepass-encrypted-recovery', version: 1, snapshots: [record(await fixture(name))] };
-    await assert.rejects(scanRecoveryArchive(new Blob([JSON.stringify(data)])), /format SecurePass no longer opens/);
+    await assert.rejects(scanRecoveryArchive(new Blob([JSON.stringify(data)])), /format SecurePass does not open/);
   });
 }

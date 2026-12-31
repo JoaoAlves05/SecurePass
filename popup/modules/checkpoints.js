@@ -27,7 +27,7 @@ export function renderCheckpoints(snapshots) {
     tag.textContent = index === 0 ? 'Latest checkpoint' : `${index + 1} states back`;
     heading.append(title, tag);
     const description = document.createElement('p'); description.className = 'row-sub checkpoint-summary';
-    description.textContent = item.unsupported ? 'Saved in a format SecurePass no longer opens. It can only be removed.'
+    description.textContent = item.unsupported ? 'Saved in a format SecurePass does not open. It can only be removed.'
       : locked ? 'Unlock your vault to see entry counts and compare this checkpoint.'
         : item.needsPassword ? 'Older protection or damaged data. Unlock with its previous master password before recovery or a password change.'
           : `${plural(item.count, 'entry')} saved${!item.count ? ' · Empty vault' : ''}`;

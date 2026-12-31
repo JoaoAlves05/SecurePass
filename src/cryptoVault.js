@@ -184,7 +184,7 @@ export function changeMasterPasswordAuthorized(authorization, newPassphrase, own
 async function rotateMasterPassword(state, newPassphrase, epoch) {
   const history = await readRecoveryRecords();
   const contents = [];
-  if (history.some(formatProblem)) throw new Error('A checkpoint is in a format SecurePass no longer opens. Remove it in Backups & recovery before changing your master password. No password was changed.');
+  if (history.some(formatProblem)) throw new Error('A checkpoint is in a format SecurePass does not open. Remove it in Backups & recovery before changing your master password. No password was changed.');
   for (const checkpoint of history) {
     try { contents.push(await decryptPayloadWithKey(checkpoint, state.bytes)); }
     catch { throw new Error('An older checkpoint needs its previous password or is damaged. Review it in Backups & recovery before changing your master password. No password was changed.'); }

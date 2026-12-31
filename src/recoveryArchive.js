@@ -117,7 +117,7 @@ export async function scanRecoveryArchive(file, { signal } = {}) {
   await cursor.expect(125); await cursor.skip();
   if (await cursor.peek() !== undefined || !keys.has('snapshots') || kind !== 'securepass-encrypted-recovery' || version !== 1) throw invalid();
   abort(signal);
-  if (!records.length && otherFormat) throw new Error('This recovery file holds versions in a format SecurePass no longer opens. Your vault was not changed.');
+  if (!records.length && otherFormat) throw new Error('This recovery file holds versions in a format SecurePass does not open. Your vault was not changed.');
   if (!records.length) throw new Error('This archive has no readable encrypted snapshots. Your vault was not changed.');
   return {
     kind: 'recovery', issues, otherFormat,

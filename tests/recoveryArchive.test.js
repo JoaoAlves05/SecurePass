@@ -19,7 +19,7 @@ test('inventory keeps file order and selects by immutable digest identity after 
   await assert.rejects(inventory.readSnapshot('not-in-the-archive'), /Choose a snapshot/);
   assert.equal(JSON.stringify(inventory.snapshots).includes('ciphertext'), false);
   const legacy = { salt: b64(16), iv: b64(12), ciphertext: b64(16), iterations: 600000, revision: { malformed: true } };
-  await assert.rejects(scanRecoveryArchive(blob(archive([legacy]))), /format SecurePass no longer opens/);
+  await assert.rejects(scanRecoveryArchive(blob(archive([legacy]))), /format SecurePass does not open/);
   const mixed = await scanRecoveryArchive(blob(archive([legacy, { ...record(), version: 3 }, record()])));
   assert.equal(mixed.snapshots.length, 1); assert.equal(mixed.issues, 2); assert.equal(mixed.otherFormat, 2);
 });
