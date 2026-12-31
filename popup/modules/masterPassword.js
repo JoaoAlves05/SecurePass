@@ -4,6 +4,8 @@ import { refreshState } from './vaultSession.js';
 import { syncBiometricView } from './biometricSetup.js';
 import { showToast } from './toast.js';
 import { state } from '../state.js';
+import { masterRefusal } from '../../src/strength/blocklist.js';
+import { createWeakGate } from '../../src/strength/gate.js';
 
 const $ = id => document.getElementById(id);
 
@@ -20,12 +22,15 @@ export function attachMasterPasswordListeners() {
   let version = 0;
   let busy = false;
   let biometricEnabled = false;
+  const gate = createWeakGate();
+  for (const id of ['nextMaster', 'confirmNextMaster']) $(id).addEventListener('input', gate.reset);
 
   const report = message => {
     error.textContent = message || '';
     error.hidden = !message;
   };
   const clearFields = () => {
+    gate.reset();
     for (const input of flow.querySelectorAll('input')) { input.value = ''; input.type = 'password'; input.removeAttribute('aria-invalid'); }
     for (const button of flow.querySelectorAll('[data-toggle-password]')) button.setAttribute('aria-label', 'Show password');
   };
@@ -131,7 +136,13 @@ export function attachMasterPasswordListeners() {
       $('confirmNextMaster').focus();
       return;
     }
+    const refusal = masterRefusal(next);
+    if (refusal) { report(refusal); $('nextMaster').focus(); return; }
     const expected = version;
+    setBusy(true);
+    const warning = await gate.check(next);
+    if (expected !== version || !authorization) return;
+    if (warning) { setBusy(false); report(warning); $('nextMaster').focus(); return; }
     setBusy(true, true);
     clearTimeout(expiryTimer);
     try {

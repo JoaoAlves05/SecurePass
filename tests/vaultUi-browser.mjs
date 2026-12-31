@@ -60,11 +60,19 @@ try {
   await page.locator('#tab-tester').click();
   const input = page.locator('#passwordInput');
   const rating = () => page.evaluate(() => ({ verdict: document.querySelector('#strengthVerdict').textContent, width: parseFloat(document.querySelector('#strengthBar').style.width) }));
-  await input.fill('short');
-  const weak = await rating(); assert.equal(weak.verdict, 'Weak');
-  await input.fill('kW7!pZ2#mQ9$vB4&nH6*jL8?');
-  const excellent = await rating(); assert.equal(excellent.verdict, 'Excellent');
+  // The estimate arrives from a worker after a pause in typing.
+  const rated = async value => {
+    await input.fill(value);
+    await page.waitForFunction(() => document.querySelector('#strengthDetail').textContent.includes('guesses'));
+    return rating();
+  };
+  const weak = await rated('short'); assert.equal(weak.verdict, 'Weak');
+  await input.fill('');
+  const excellent = await rated('kW7!pZ2#mQ9$vB4&nH6*jL8?'); assert.equal(excellent.verdict, 'Excellent');
   assert.ok(excellent.width > weak.width);
   assert.deepEqual(errors, []);
   console.log('Vault interface passed: search by site, username and notes (never by password), reset on close, and the strength meter rating and bar.');
 } finally { await context?.close(); await rm(profile, { recursive: true, force: true }); }
+
+// The master password screens share this area and command.
+await import('./strength-browser.mjs');

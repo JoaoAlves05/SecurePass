@@ -1,4 +1,4 @@
-import { evaluatePassword } from '../../src/passwordStrength.js';
+import { assessStrength, createLatestAssessment } from '../../src/strength/client.js';
 import { sendMessage } from './messaging.js';
 import { showToast } from './toast.js';
 import { detectActiveOrigin, openEntryModal } from './ui.js';
@@ -7,8 +7,7 @@ import { copyToClipboard } from '../../src/utils/clipboard.js';
 const passwordInput = document.getElementById('passwordInput');
 const strengthBar = document.getElementById('strengthBar');
 const strengthVerdict = document.getElementById('strengthVerdict');
-const entropyEl = document.getElementById('entropy');
-const crackTimeEl = document.getElementById('crackTime');
+const detailEl = document.getElementById('strengthDetail');
 const suggestionsList = document.getElementById('suggestionsList');
 const suggestionsEmpty = document.getElementById('suggestionsEmpty');
 const hibpStatus = document.getElementById('hibpStatus');
@@ -16,18 +15,14 @@ const hibpButton = document.getElementById('checkHibp');
 const copyTestPasswordBtn = document.getElementById('copyTestPassword');
 const saveTestedBtn = document.getElementById('saveTested');
 
-function mapScoreToColor(score) {
-  if (score >= 0.8) return 'linear-gradient(90deg, #22c55e, #16a34a)';
-  if (score >= 0.6) return 'linear-gradient(90deg, #84cc16, #16a34a)';
-  if (score >= 0.4) return 'linear-gradient(90deg, #f97316, #f59e0b)';
-  return 'linear-gradient(90deg, #ef4444, #dc2626)';
-}
-
-function scoreToBadge(score) {
-  if (score >= 0.75) return 'badge-strong';
-  if (score >= 0.45) return 'badge-medium';
-  return 'badge-weak';
-}
+const LOOKS = {
+  Weak: { width: 25, color: 'linear-gradient(90deg, #ef4444, #dc2626)', badge: 'badge-weak' },
+  Fair: { width: 50, color: 'linear-gradient(90deg, #f97316, #f59e0b)', badge: 'badge-medium' },
+  Strong: { width: 75, color: 'linear-gradient(90deg, #84cc16, #16a34a)', badge: 'badge-strong' },
+  Excellent: { width: 100, color: 'linear-gradient(90deg, #22c55e, #16a34a)', badge: 'badge-strong' }
+};
+const REUSE_TIP = 'Use a unique password for every account. This local estimate cannot detect breaches or reuse.';
+const latest = createLatestAssessment(assessStrength);
 
 function toggleCollapsible(button) {
   if (!button) return;
@@ -42,19 +37,24 @@ function toggleCollapsible(button) {
   // Update label handled in caller if needed
 }
 
-export function updateStrength(password) {
-  const { score, verdict, entropy, crackTime, suggestions } = evaluatePassword(password);
+function view(password, result) {
+  if (!password) return { ...LOOKS.Weak, width: 6, verdict: 'Weak', detail: '', suggestions: [] };
+  if (!result) return { width: 0, color: 'none', badge: 'badge-medium', verdict: 'Unavailable', detail: 'No strength estimate', suggestions: [REUSE_TIP] };
+  const guesses = `About 10^${Math.round(result.guessesLog10)} guesses (estimate)`;
+  return { ...LOOKS[result.verdict], verdict: result.verdict, detail: result.truncated ? `${guesses}, first 32 characters only` : guesses, suggestions: [...result.suggestions, REUSE_TIP] };
+}
+
+function renderStrength({ width, color, badge, verdict, detail, suggestions }) {
   if (strengthBar) {
-    strengthBar.style.width = `${Math.max(score * 100, 6)}%`;
-    strengthBar.style.background = mapScoreToColor(score);
+    strengthBar.style.width = `${width}%`;
+    strengthBar.style.background = color;
   }
   if (strengthVerdict) {
     strengthVerdict.textContent = verdict;
     strengthVerdict.classList.remove('badge-weak', 'badge-medium', 'badge-strong');
-    strengthVerdict.classList.add(scoreToBadge(score));
+    strengthVerdict.classList.add(badge);
   }
-  if (entropyEl) entropyEl.textContent = `Random-character upper bound: ${entropy} bits`;
-  if (crackTimeEl) crackTimeEl.textContent = crackTime;
+  if (detailEl) detailEl.textContent = detail;
 
   if (suggestionsList) {
     suggestionsList.innerHTML = '';
@@ -88,6 +88,15 @@ export function updateStrength(password) {
       delete tipsToggle.dataset.autoOpened;
     }
   }
+}
+
+export function updateStrength(password) {
+  if (!password) {
+    latest.cancel();
+    renderStrength(view(password));
+    return;
+  }
+  latest.update(password, result => renderStrength(view(password, result)));
 }
 
 function setLoading(button, loading) {

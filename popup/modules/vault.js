@@ -5,6 +5,7 @@ import { resetInactivityTimer, renderVaultState, clearSensitiveUI } from './vaul
 import { setView, closeModal, detectActiveOrigin, openEntryModal } from './ui.js';
 import { requestVaultUnlock } from './vaultUnlock.js';
 import { copyToClipboard } from '../../src/utils/clipboard.js';
+import { createWeakGate } from '../../src/strength/gate.js';
 
 const vaultList = document.getElementById('vaultList');
 const vaultEmptyPanel = document.getElementById('vaultEmpty');
@@ -319,8 +320,21 @@ export async function handleUnlock(event) {
   showToast('Vault unlocked.', 'success');
 }
 
+const createGate = createWeakGate();
+for (const input of [newMasterInput, confirmMasterInput]) input?.addEventListener('input', () => {
+  createGate.reset();
+  showCreateWarning('');
+});
+
+function showCreateWarning(message) {
+  const warning = document.getElementById('createMasterWarning');
+  warning.textContent = message;
+  warning.hidden = !message;
+}
+
 export async function handleCreateMaster(event) {
   event.preventDefault();
+  const submit = event.submitter;
   const master = sanitizeValue(newMasterInput.value, 1024, false);
   const confirm = sanitizeValue(confirmMasterInput.value, 1024, false);
   if (!master || !confirm) {
@@ -331,6 +345,11 @@ export async function handleCreateMaster(event) {
     showToast('Master passwords do not match.', 'error');
     return;
   }
+  if (submit) submit.disabled = true;
+  const warning = await createGate.check(master);
+  if (submit) submit.disabled = false;
+  showCreateWarning(warning || '');
+  if (warning) return;
   const initResponse = await sendMessage('INITIALIZE_VAULT', { passphrase: master });
   if (!initResponse?.ok) {
     showToast(initResponse?.error || 'Unable to initialise vault.', 'error');
@@ -346,6 +365,7 @@ export async function handleCreateMaster(event) {
   const unlockResponse = await sendMessage('UNLOCK_VAULT', { passphrase: master, timeoutMinutes });
   newMasterInput.value = '';
   confirmMasterInput.value = '';
+  createGate.reset();
   if (!unlockResponse?.ok) {
     state.vaultInitialized = true;
     renderVaultState();

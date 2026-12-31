@@ -53,6 +53,7 @@ export function requestOperation({ title, description, fields = [], details = []
       group.append(input, label); body.append(group); continue;
     }
     input.required = field.required !== false; if (field.minLength) input.minLength = field.minLength;
+    if (field.onInput) input.addEventListener('input', field.onInput);
     if (field.value !== undefined) input.value = field.value;
     const control = document.createElement('div'); control.className = 'operation-control'; control.append(input);
     group.append(label, control); body.append(group);
@@ -60,7 +61,7 @@ export function requestOperation({ title, description, fields = [], details = []
       control.classList.add('operation-password');
       const reveal = document.createElement('button'); reveal.type = 'button'; reveal.className = 'password-reveal'; reveal.textContent = 'Show';
       reveal.setAttribute('aria-label', `Show ${field.label.toLowerCase()}`); reveal.setAttribute('aria-controls', input.id); reveal.setAttribute('aria-pressed', 'false');
-      const conceal = () => { input.value = ''; input.type = 'password'; reveal.textContent = 'Show'; reveal.setAttribute('aria-label', `Show ${field.label.toLowerCase()}`); reveal.setAttribute('aria-pressed', 'false'); };
+      const conceal = () => { input.value = ''; field.onInput?.(); input.type = 'password'; reveal.textContent = 'Show'; reveal.setAttribute('aria-label', `Show ${field.label.toLowerCase()}`); reveal.setAttribute('aria-pressed', 'false'); };
       passwords.push(conceal);
       reveal.addEventListener('click', () => {
         const show = input.type === 'password'; input.type = show ? 'text' : 'password'; reveal.textContent = show ? 'Hide' : 'Show';
@@ -90,11 +91,13 @@ export function requestOperation({ title, description, fields = [], details = []
       const controls = [...body.querySelectorAll('input, select, button')]; controls.forEach(control => { control.disabled = true; });
       confirm.disabled = true; confirm.textContent = busyLabel; cancel.disabled = true; dialog.setAttribute('aria-busy', 'true');
       error.hidden = true;
+      let keepInputs = false;
       try {
         const result = submit ? await submit(values) : values;
         if (active !== pending) return;
         active = null; dialog.close(); body.replaceChildren(); summary.replaceChildren(); resolve(result);
       } catch (failure) {
+        keepInputs = Boolean(failure.keepInputs);
         if (active !== pending) return;
         if (pending.locked) { active = null; dialog.close(); resolve(null); return; }
         const generic = !failure.message || ['Operation failed.', 'The operation failed for an operation-specific reason'].includes(failure.message);
@@ -102,7 +105,7 @@ export function requestOperation({ title, description, fields = [], details = []
         error.hidden = false; error.focus(); error.scrollIntoView({ block: 'nearest' });
       } finally {
         delete pending.values;
-        passwords.forEach(conceal => conceal());
+        if (!keepInputs) passwords.forEach(conceal => conceal());
         controls.forEach(control => { control.disabled = false; });
         if (!active || active === pending) {
           confirm.disabled = false; confirm.textContent = confirmLabel; cancel.disabled = false; dialog.removeAttribute('aria-busy');

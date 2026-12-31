@@ -1,6 +1,7 @@
 import { authenticateBiometric } from '../src/biometric/client.js';
 import { icon } from '../content/modules/icons.js';
 import { applyTheme, watchSystemTheme } from '../popup/modules/theme.js';
+import { createWeakGate } from '../src/strength/gate.js';
 const requestId = new URLSearchParams(location.search).get('requestId');
 const $ = id => document.getElementById(id);
 let biometricAttempted = false; let passwordRequested = false;
@@ -9,7 +10,10 @@ async function send(type, data = {}) {
   const response = await chrome.runtime.sendMessage({ type, ...data });
   if (!response?.ok) throw new Error(response?.error || 'SecurePass is unavailable. Try again.'); return response;
 }
+const gate = createWeakGate();
+let checking = false;
 function clearSecrets() {
+  gate.reset();
   $('passphrase').value = $('confirm').value = $('manualPassword').value = '';
   $('passphrase').type = $('manualPassword').type = 'password';
   for (const [id, label] of [['revealPassword', 'Show master password'], ['revealManualPassword', 'Show login password']]) { $(id).setAttribute('aria-label', label); $(id).setAttribute('aria-pressed', 'false'); }
@@ -134,9 +138,19 @@ $('manualLoginForm').addEventListener('submit', event => {
 $('revealPassword').addEventListener('click', () => {
   const reveal = $('passphrase').type === 'password'; $('passphrase').type = reveal ? 'text' : 'password'; $('revealPassword').setAttribute('aria-label', `${reveal ? 'Hide' : 'Show'} master password`); $('revealPassword').setAttribute('aria-pressed', String(reveal));
 });
-$('unlockForm').addEventListener('submit', event => {
+for (const id of ['passphrase', 'confirm']) $(id).addEventListener('input', gate.reset);
+$('unlockForm').addEventListener('submit', async event => {
   event.preventDefault();
+  if (busy || checking) return;
   const passphrase = $('passphrase').value; const confirmation = $('confirm').value;
+  if (!initialized && passphrase === confirmation) {
+    const controls = [$('passphrase'), $('confirm'), $('unlock')];
+    checking = true; $('error').hidden = true; controls.forEach(control => { control.disabled = true; });
+    const warning = await gate.check(passphrase);
+    checking = false; controls.forEach(control => { control.disabled = false; });
+    if (disposed || invalidated) return;
+    if (warning) { $('error').textContent = warning; $('error').hidden = false; return; }
+  }
   run(async () => {
     if (!initialized) {
       if (passphrase !== confirmation) throw new Error('Master passwords do not match.');

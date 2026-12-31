@@ -1,4 +1,5 @@
 import { normalizeSite } from './security/origins.js';
+import { masterRefusal } from './strength/blocklist.js';
 
 export const MAX_LENGTHS = { site: 255, username: 255, password: 1024, notes: 4096, id: 64 };
 export const BACKUP_VERSION = 1;
@@ -20,7 +21,11 @@ export function validateString(value, maxLength, fieldName, required = false) {
 
 export function validateMaster(value, creating = false) {
   const pass = validateString(value, 1024, 'master password', true);
-  if (creating && [...pass].length < 16) throw new Error('Use at least 16 characters for a new master password.');
+  if (creating) {
+    if ([...pass].length < 16) throw new Error('Use at least 16 characters for a new master password.');
+    const refusal = masterRefusal(pass);
+    if (refusal) throw new Error(refusal);
+  }
   return pass;
 }
 

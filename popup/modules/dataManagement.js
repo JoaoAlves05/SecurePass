@@ -5,6 +5,7 @@ import { readImportFile } from '../../src/recoveryArchive.js';
 import { requestOperation } from './operationDialog.js';
 import { checked, runManagement } from './management.js';
 import { attachRecoveryExport } from './recoveryExport.js';
+import { createWeakGate, requireAccepted } from '../../src/strength/gate.js';
 export function downloadJSON(data, name) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const anchor = document.createElement('a'); anchor.href = url; anchor.download = name; anchor.click();
@@ -57,14 +58,16 @@ async function importFile(input) {
   if (!review) return;
   const duplicates = review.duplicatedPasswords;
   const duplicateWarning = duplicates ? `\n${duplicates} ${duplicates === 1 ? 'account' : 'accounts'} will have duplicate entries because the passwords are different.` : '';
+  const gate = createWeakGate();
   try {
     const result = await requestOperation({
       title: review.destinationExists ? 'Confirm import' : 'Create a vault from backup',
       description: `${review.new} new · ${review.identical} identical · ${review.conflicts} conflicting accounts.${duplicateWarning}\n${review.imported} entries will be imported. ${review.destinationExists ? 'A recovery copy of your current vault is kept.' : 'Choose a master password for the new local vault. This is separate from the backup password.'}`,
-      fields: review.destinationExists ? [] : [password('masterPassword', 'New master password (at least 16 characters)'), password('confirmation', 'Confirm new master password')],
+      fields: review.destinationExists ? [] : [{ ...password('masterPassword', 'New master password (at least 16 characters)'), onInput: gate.reset }, password('confirmation', 'Confirm new master password')],
       confirmLabel: review.destinationExists ? 'Import entries' : 'Create local vault',
-      submit: values => {
+      submit: async values => {
         if (!review.destinationExists && values.masterPassword !== values.confirmation) throw new Error('Master passwords do not match. No vault was created.');
+        if (!review.destinationExists) await requireAccepted(gate, values.masterPassword);
         return checked('COMMIT_BACKUP', { data, backupPassword: review.backupPassword, token: review.token, newMasterPassword: values.masterPassword });
       }
     });
