@@ -74,7 +74,6 @@ English Wikipedia and Portuguese Wikipedia lists are also cut to their first 10,
 | `enCommon`, `ptCommon` | FrequencyWords by Hermit Dave, 2018 lists built from OpenSubtitles, https://github.com/hermitdave/FrequencyWords | CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/ |
 | `enWiki`, `ptWiki` | Word frequencies from English and Portuguese Wikipedia text by its contributors, https://dumps.wikimedia.org/, processed by zxcvbn-ts (the lists date from 2021 and 2022) | CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/ |
 | `enNames` | random-name by Dominic Tarr, https://github.com/dominictarr/random-name, taken from Gary Ward's public-domain Moby word lists | MIT, text below |
-| `ptNames` | IBGE, Censo Demográfico 2010, names API, https://servicodados.ibge.gov.br/api/docs/nomes | No licence is named for the API. It is used as federal open data, which Decree 8.777/2016, article 4, makes free to use by society, https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2016/decreto/d8777.htm |
 
 The CC BY-SA lists, including the changes above, remain available under their CC BY-SA licences.
 

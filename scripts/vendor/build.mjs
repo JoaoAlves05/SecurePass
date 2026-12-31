@@ -21,7 +21,7 @@ await build({
   banner: { js: `${stamp}// MIT licensed. See THIRD_PARTY_NOTICES.md.` }, outfile: new URL('core.js', out).pathname
 });
 
-// Left out on purpose: diceware, English surnames and Portuguese surnames.
+// Left out on purpose: diceware, English surnames, Portuguese surnames and Portuguese first names.
 const passwords = await common('passwords');
 const dictionary = {
   passwords,
@@ -29,7 +29,6 @@ const dictionary = {
   enNames: await en('firstnames'),
   enWiki: (await en('wikipedia')).slice(0, 10000),
   ptCommon: await pt('commonWords'),
-  ptNames: await pt('firstnames'),
   ptWiki: (await pt('wikipedia')).slice(0, 10000)
 };
 await writeFile(new URL('wordlists.js', out), `${stamp}// Word data, not MIT code: each list keeps the licence of its source. See THIRD_PARTY_NOTICES.md.\nexport const adjacencyGraphs = ${JSON.stringify(await common('adjacencyGraphs'))};\nexport const dictionary = ${JSON.stringify(dictionary)};\n`);
