@@ -166,10 +166,51 @@ export function historyVersions(accountId) {
       const versions = versionsOf(items, state.entries, accountId);
       const current = state.entries.find(entry => entry.id === accountId);
       const named = current || versions[0];
-      return { site: named?.site || '', username: named?.username || '', deleted: !current, versions, revision: state.record.revision };
+      const site = named?.site || ''; const username = named?.username || '';
+      const login = entry => entry.id !== accountId && entry.site === site && (entry.username || '') === username;
+      return {
+        site, username, deleted: !current, versions, revision: state.record.revision,
+        elsewhere: { vault: Boolean(current), sameLogin: state.entries.some(login) || items.some(item => login(item.entry)) }
+      };
     });
     session.assertGeneration(epoch);
     return answer;
+  });
+}
+
+// One password or one set of notes, from the account as it is or from one of its earlier versions.
+async function secret(accountId, versionId, field) {
+  if (!['password', 'notes'].includes(field)) throw new Error('This value is not available.');
+  const found = await fromHistory((state, items) => ({
+    state, entry: versionId
+      ? items.find(item => item.id === versionId && item.entry.id === accountId)?.entry
+      : state.entries.find(entry => entry.id === accountId)
+  }));
+  if (found.unreadable) throw new Error(HISTORY_UNREADABLE);
+  if (!found.entry) throw new Error('This version is no longer in History.');
+  return found.entry[field] || '';
+}
+
+export function historyValue(accountId, versionId, field) {
+  return operation(async epoch => {
+    const value = await secret(accountId, versionId, field);
+    session.assertGeneration(epoch);
+    return value;
+  });
+}
+
+// Deletes one account's earlier versions. The vault is not touched.
+export function removeFromHistory(accountId, expectedRevision) {
+  return operation(async epoch => {
+    const found = await fromHistory((state, items) => ({ state, items }));
+    if (found.unreadable) throw new Error(HISTORY_UNREADABLE);
+    const { state, items } = found;
+    if (state.record.revision !== expectedRevision) throw new Error('Vault changed. Review History again.');
+    const kept = items.filter(item => item.entry.id !== accountId);
+    if (kept.length === items.length) return;
+    const history = kept.length ? await sealHistory(kept, state.record, state.bytes) : null;
+    session.assertGeneration(epoch);
+    await commitRecord(state.record, state.record.revision, { historyOnly: true, history });
   });
 }
 

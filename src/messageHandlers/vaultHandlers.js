@@ -6,7 +6,11 @@ import { wipeDevice } from '../vault/recovery.js';
 import { previewBackup, commitBackup } from '../vault/backupService.js';
 import { masterAuthorizationOwner, cancelMasterAuthorization } from '../vault/masterAuthorization.js';
 import { withVaultLock } from '../vault/queue.js';
+import { copyInBackground } from '../clipboard/service.js';
 import { checkpointStatus, unlockCheckpoint, previewCheckpoint, recoverCheckpoint, removeCheckpoints, clearCheckpointPreviews } from '../vault/checkpoints.js';
+
+const historyTarget = m => [validateString(m.accountId, 64, 'id', true),
+  m.versionId === undefined ? undefined : validateString(m.versionId, 64, 'version', true), validateString(m.field, 16, 'field', true)];
 
 export const vaultHandlers = new Map([
   ['VAULT_STATUS', async () => withVaultLock(async () => ({ status: await vault.vaultStatus() }))],
@@ -28,6 +32,17 @@ export const vaultHandlers = new Map([
     const result = await vault.restoreAccountVersion(validateString(m.accountId, 64, 'id', true), validateString(m.versionId, 64, 'version', true),
       validateString(m.expectedRevision, 64, 'revision', true), { allowDuplicate: m.allowDuplicate === true, report });
     return { ...result, ...report };
+  }],
+  ['HISTORY_REVEAL', async m => ({ value: await vault.historyValue(...historyTarget(m)) })],
+  ['HISTORY_COPY', async m => {
+    const value = await vault.historyValue(...historyTarget(m));
+    if (!value) throw new Error('There is nothing to copy.');
+    await copyInBackground(value);
+    return {};
+  }],
+  ['HISTORY_REMOVE', async m => {
+    await vault.removeFromHistory(validateString(m.accountId, 64, 'id', true), validateString(m.expectedRevision, 64, 'revision', true));
+    return {};
   }],
   ['KEEP_ALIVE', async () => ({ alive: await vault.keepAlive() })],
   ['AUTHORIZE_MASTER_PASSWORD', async (m, s) => {

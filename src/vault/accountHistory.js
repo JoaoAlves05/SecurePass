@@ -23,12 +23,17 @@ export const storedBytes = items => items.reduce((sum, item) => sum + itemBytes(
 
 // `items` is ordered from oldest to newest. `live` is the vault after the change.
 export function appendVersions(items, added, live, { maxBytes = HISTORY_LIMIT_BYTES, perAccount = VERSIONS_PER_ACCOUNT } = {}) {
-  const count = new Map();
-  const kept = [...items, ...added].reverse().filter(item => {
-    const seen = (count.get(item.entry.id) || 0) + 1;
-    count.set(item.entry.id, seen);
-    return seen <= perAccount;
-  }).reverse();
+  const current = new Map(live.map(entry => [entry.id, entry]));
+  const all = [...items, ...added];
+  const excess = new Set();
+  for (const [accountId, group] of byAccount(all)) {
+    if (group.length <= perAccount) continue;
+    // A copy of what the account is now is never shown, so it gives up its place first.
+    const now = current.get(accountId);
+    const shown = item => !now || !same(item.entry, now);
+    for (const item of [...group.filter(item => !shown(item)), ...group.filter(shown)].slice(0, group.length - perAccount)) excess.add(item);
+  }
+  const kept = all.filter(item => !excess.has(item));
   let size = storedBytes(kept);
   if (size <= maxBytes) return kept;
   // Older versions go first; the last version of a deleted account goes last.

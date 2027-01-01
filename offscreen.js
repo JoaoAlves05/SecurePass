@@ -37,7 +37,7 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       ownedValue = null;
       return { ok: true };
     }
-    if (message.type !== 'COPY' || typeof message.value !== 'string' || message.value.length > 1024) throw new Error('Invalid clipboard request.');
+    if (message.type !== 'COPY' || typeof message.value !== 'string' || message.value.length > 4096) throw new Error('Invalid clipboard request.');
     clearTimeout(timer); generation++;
     await write(message.value); ownedValue = message.value;
     if (message.timeout > 0) {
