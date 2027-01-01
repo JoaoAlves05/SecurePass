@@ -170,6 +170,7 @@ export function historyVersions(accountId) {
       const login = entry => entry.id !== accountId && entry.site === site && (entry.username || '') === username;
       return {
         site, username, deleted: !current, versions, revision: state.record.revision,
+        current: current ? { site: current.site, username: current.username || '', hasNotes: Boolean(current.notes) } : null,
         elsewhere: { vault: Boolean(current), sameLogin: state.entries.some(login) || items.some(item => login(item.entry)) }
       };
     });

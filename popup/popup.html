@@ -473,13 +473,17 @@
                 <button id="historyUnlock" type="button" class="secondary compact-btn" hidden>Unlock</button>
                 <div id="historyTools" hidden><label class="checkpoint-search" for="historySearch"><span class="visually-hidden">Search History</span><input id="historySearch" type="search" placeholder="Search website or username" autocomplete="off" maxlength="255" /></label></div>
                 <p id="historyNoMatch" class="row-sub" role="status" hidden>No account in History matches your search.</p>
-                <div id="historyList" class="history-list" aria-label="Deleted and changed accounts"></div>
+                <div id="historyList" class="history-groups">
+                  <section id="historyDeleted" class="history-group" aria-labelledby="historyDeletedHeading" hidden><h5 id="historyDeletedHeading">Deleted accounts</h5><div class="history-list"></div></section>
+                  <section id="historyChanged" class="history-group" aria-labelledby="historyChangedHeading" hidden><h5 id="historyChangedHeading">Changed accounts</h5><div class="history-list"></div></section>
+                </div>
                 <button id="historyMore" type="button" class="secondary compact-btn" hidden>Show more</button>
               </section>
               <section id="historyAccount" class="history" aria-labelledby="historyAccountTitle" hidden>
                 <button id="historyBack" type="button" class="settings-text-action checkpoint-review-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>History</button>
                 <header><h4 id="historyAccountTitle" tabindex="-1"></h4><p id="historyAccountState" class="row-sub"></p></header>
-                <div id="historyVersions" class="history-list" aria-label="Earlier versions"></div>
+                <div id="historyVersions" class="history-list" aria-label="Versions of this account"></div>
+                <button id="historyRemove" type="button" class="settings-text-action history-remove">Remove this account from History</button>
               </section>
               <details id="wholeVault" class="whole-vault">
               <summary>Whole vault (advanced)</summary>

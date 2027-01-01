@@ -144,9 +144,18 @@ try {
   for (let edit = 0; edit < 50; edit++) await send(popup, 'UPDATE_CREDENTIAL', { id: others[edit % 5], updates: { password: `Fictional edit ${edit}` } });
   const untouched = await accounts();
   await openBackups();
-  await row('bank.example · ana').getByText(/^Deleted · today/).waitFor();
+  await row('bank.example · ana').getByText(/^Deleted today/).waitFor();
   assert.doesNotMatch(await popup.locator('#backupsSection').textContent(), /Fictional bank login|Fictional branch|Fictional edit/);
   await capture('history-list');
+  // The name of a deleted account opens everything it was, with nothing revealed.
+  await row('bank.example · ana').getByRole('button', { name: 'https://bank.example · ana', exact: true }).click();
+  await popup.locator('#historyAccount').waitFor({ state: 'visible' });
+  assert.equal(await popup.locator('#historyAccountState').textContent(), 'Deleted');
+  assert.equal(await popup.locator('#historyVersions .history-item').count(), 1);
+  assert.equal(await popup.locator('#historyVersions .history-field').count(), 4);
+  assert.doesNotMatch(await popup.locator('#backupsSection').textContent(), /Fictional bank login|Fictional branch/);
+  await capture('history-detail-deleted');
+  await popup.locator('#historyBack').click();
   await row('bank.example · ana').getByRole('button', { name: /^Restore/ }).click();
   await popup.locator('#operationDialog').waitFor({ state: 'visible' });
   assert.equal(await popup.locator('#operationTitle').textContent(), 'Restore https://bank.example · ana?');
@@ -160,22 +169,67 @@ try {
   const mail = others[0];
   await send(popup, 'UPDATE_CREDENTIAL', { id: mail, updates: { notes: 'Fictional recovery codes' } });
   await openBackups();
-  await row('mail.example · ana').getByRole('button', { name: /^Earlier versions/ }).click();
+  const mailRow = row('mail.example · ana');
+  const count = Number((await mailRow.textContent()).match(/(\d+) previous versions/)[1]);
+  assert.equal(await mailRow.getByRole('button', { name: /^Restore/ }).count(), 0, 'A changed account has no Restore on its row.');
+  await mailRow.click();
   await popup.locator('#historyAccount').waitFor({ state: 'visible' });
   assert.equal(await popup.locator('#historyList').isVisible(), false);
-  assert.equal(await popup.locator('#historyAccountState').textContent(), 'Current');
-  assert.equal(await popup.locator('#historyVersions .history-item').count(), 5);
-  await capture('history-versions');
+  const cards = popup.locator('#historyVersions .history-item');
+  assert.equal(await cards.count(), count + 1, 'The current version and exactly the versions the row announced.');
+  assert.equal(await cards.first().locator('h5').textContent(), 'Current');
+  assert.match(await cards.nth(1).locator('h5').textContent(), /^Used until today/);
+  assert.doesNotMatch(await popup.locator('#backupsSection').textContent(), /Fictional recovery|Fictional edit/);
+
+  // One value at a time, hidden again on losing the window, on leaving and after fifteen seconds.
+  const current = cards.first();
+  const value = (card, label) => card.locator('.history-field').filter({ hasText: label }).locator('.history-value');
+  await current.getByRole('button', { name: 'Show notes' }).click();
+  await popup.waitForFunction(() => document.querySelector('#historyVersions').textContent.includes('Fictional recovery codes'));
+  const notesToggle = current.getByRole('button', { name: 'Hide notes' });
+  assert.equal(await notesToggle.getAttribute('title'), 'Hide notes');
+  const box = await notesToggle.boundingBox();
+  assert.ok(box.width >= 32 && box.height >= 32, `The click area is ${box.width} by ${box.height}.`);
+  await capture('history-detail');
+  await current.getByRole('button', { name: 'Show password' }).click();
+  await current.getByRole('button', { name: 'Hide password' }).waitFor();
+  assert.equal(await value(current, 'Notes').textContent(), '••••••••', 'Only one value is ever shown.');
+  await popup.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.equal(await value(current, 'Password').textContent(), '••••••••');
+  await current.getByRole('button', { name: 'Show password' }).click();
+  await current.getByRole('button', { name: 'Hide password' }).waitFor();
+  await popup.locator('#historyBack').click();
+  assert.equal(await popup.locator('#historyVersions > *').count(), 0);
+  await mailRow.click();
+  await popup.locator('#historyAccount').waitFor({ state: 'visible' });
+  await idle();
+  const shownAt = Date.now();
+  await current.getByRole('button', { name: 'Show password' }).click();
+  await current.getByRole('button', { name: 'Hide password' }).waitFor();
+  await current.getByRole('button', { name: 'Show password' }).waitFor({ timeout: 20000 });
+  assert.ok(Date.now() - shownAt >= 14000, 'The value stayed for fifteen seconds.');
+  assert.equal(await value(current, 'Password').textContent(), '••••••••');
+  await current.getByRole('button', { name: 'Copy notes' }).click();
+  await popup.getByText('Notes copied to clipboard.').waitFor();
+
   const beforeRestore = await accounts();
-  await popup.locator('#historyVersions .history-item').first().getByRole('button').click();
+  await cards.nth(1).getByRole('button', { name: /^Use the version/ }).click();
   await popup.locator('#operationDialog').waitFor({ state: 'visible' });
-  assert.match(await popup.locator('#operationDescription').textContent(), /^Only this account changes: notes go back to the version of today/);
+  assert.match(await popup.locator('#operationDescription').textContent(), /^Only this account changes: notes go back to what was used until today/);
   await capture('history-restore-version');
   await confirmRestore();
+  await popup.getByText('Notes restored. The ones you replaced are now in History.').waitFor();
   assert.equal((await byId(mail)).notes, '');
   assert.deepEqual((await accounts()).filter(item => item.id !== mail), beforeRestore.filter(item => item.id !== mail));
-  await popup.locator('#historyBack').click();
-  assert.equal(await popup.locator('#historyList').isVisible(), true);
+
+  // Removing one account from History says which copies remain.
+  await popup.locator('#historyRemove').click();
+  await popup.locator('#operationDialog').waitFor({ state: 'visible' });
+  assert.match(await popup.locator('#operationNoticeText').textContent(), /stays in your vault[\s\S]*Backup files/);
+  await capture('history-remove');
+  await confirmRestore();
+  await popup.locator('#historyList').waitFor({ state: 'visible' });
+  await mailRow.waitFor({ state: 'detached' });
 
   // A second account with the same website and username is announced before restoring.
   await send(popup, 'DELETE_CREDENTIAL', { id: others[1] });
@@ -213,7 +267,7 @@ try {
   // Earlier versions open at the top, and going back leaves the list where it was.
   const scrollTop = () => popup.locator('.settings-scroll-container').evaluate(element => element.scrollTop);
   const focused = () => popup.evaluate(() => [document.activeElement.id, document.activeElement.textContent]);
-  const earlier = row('travel.example').getByRole('button', { name: /^Earlier versions/ });
+  const earlier = row('travel.example').getByRole('button', { name: 'https://travel.example · ana', exact: true });
   await earlier.scrollIntoViewIfNeeded();
   const position = await scrollTop();
   assert.ok(position > 1000, 'The account is far down the list.');
@@ -224,7 +278,7 @@ try {
   assert.equal((await focused())[0], 'historyAccountTitle');
   await popup.locator('#historyBack').click();
   assert.equal(await scrollTop(), position);
-  assert.match((await focused())[1], /earlier/);
+  assert.match((await focused())[1], /travel\.example/);
   await popup.locator('#historySearch').fill('MANY07');
   assert.equal(await popup.locator('#historyList .history-item').count(), 1);
   await popup.locator('#historySearch').fill('nothing like this');
@@ -234,7 +288,7 @@ try {
   // Locking takes every account name off the screen.
   await send(popup, 'LOCK_VAULT');
   await popup.waitForFunction(() => document.querySelector('#historyStatus').textContent === 'Unlock your vault to see History.');
-  assert.equal(await popup.locator('#historyList > *, #historyVersions > *, #snapshotList > *').count(), 0);
+  assert.equal(await popup.locator('#historyList .history-item, #historyVersions > *, #snapshotList > *').count(), 0);
   assert.equal(await popup.locator('#historyAccountTitle').textContent(), '');
   await capture('history-locked');
 
@@ -253,7 +307,7 @@ try {
   });
   await openBackups();
   await popup.waitForFunction(() => document.querySelector('#historyStatus').textContent.includes('History can’t be read'));
-  assert.equal(await popup.locator('#historyList > *').count(), 0);
+  assert.equal(await popup.locator('#historyList .history-item').count(), 0);
   await capture('history-unreadable');
   await popup.locator('#clearCheckpointHistory').click();
   await popup.locator('#operationDialog').waitFor({ state: 'visible' });

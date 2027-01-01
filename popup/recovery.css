@@ -103,3 +103,20 @@ body:has(#unlockSetupModal:not(.hidden), #operationDialog[open]) #managementActi
 #backupsSection[data-history-account='true'] > :not(#historyAccount):not(.section-header) { display: none; }
 .whole-vault > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 10px 0; }
 .whole-vault[open] { display: flex; flex-direction: column; gap: 10px; }
+.history-groups, .history-group { display: flex; flex-direction: column; gap: 8px; }
+.history-groups { gap: 16px; }
+.history-group h5 { margin: 0; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+button.history-row { flex-direction: row; align-items: center; gap: 10px; width: 100%; text-align: left; color: var(--text); font: inherit; cursor: pointer; }
+.history-row > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.history-row svg { flex: none; width: 16px; height: 16px; color: var(--text-muted); }
+.history-open { padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.history-name { font-size: 13px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+.history-fields { display: flex; flex-direction: column; gap: 2px; }
+.history-field { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.history-label { flex: 0 0 72px; color: var(--text-muted); font-size: 12px; }
+.history-value { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+.history-field .icon-btn { flex: 0 0 32px; width: 32px; min-width: 32px; min-height: 32px; padding: 0; }
+.history-also { font-size: 12px; color: var(--text-muted); }
+.history .history-use { align-self: flex-start; width: auto; min-height: 32px; margin: 0; padding: 4px 0; }
+.history-remove { align-self: flex-start; color: var(--danger); }
+.history :is(button.history-row, .history-open, .icon-btn, .history-use, .history-remove):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

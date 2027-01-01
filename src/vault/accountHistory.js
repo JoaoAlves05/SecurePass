@@ -113,6 +113,6 @@ export function versionsOf(items, entries, accountId) {
   const owners = identities(entries);
   return accountVersions(group, current).map(({ versionId, at, fields, entry }) => ({
     versionId, at, fields, differs: current ? changedFields(entry, current) : [],
-    site: entry.site, username: entry.username || '', duplicate: duplicates(owners, accountId, entry, current)
+    site: entry.site, username: entry.username || '', hasNotes: Boolean(entry.notes), duplicate: duplicates(owners, accountId, entry, current)
   }));
 }
