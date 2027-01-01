@@ -57,6 +57,40 @@ try {
   await search.fill('anything');
   assert.equal(await empty.textContent(), 'No credentials saved yet.', 'an empty vault is still empty while searching');
 
+  // The tab indicator stays on its tab when the width changes after the tab was chosen.
+  const nav = () => page.evaluate(() => {
+    const indicator = document.querySelector('#navIndicator').getBoundingClientRect();
+    const tab = document.querySelector('.nav-item.active').getBoundingClientRect();
+    return { width: document.querySelector('.main-nav').getBoundingClientRect().width, offLeft: indicator.left - tab.left, offRight: indicator.right - tab.right };
+  });
+  const aligned = async label => {
+    // The indicator slides for half a second before it comes to rest.
+    await page.evaluate(() => Promise.all(document.querySelector('#navIndicator').getAnimations().map(animation => animation.finished)));
+    const { offLeft, offRight } = await nav();
+    assert.ok(Math.abs(offLeft) <= 1 && Math.abs(offRight) <= 1, `${label}: the indicator is off its tab by ${offLeft.toFixed(1)} and ${offRight.toFixed(1)} px`);
+  };
+  const widths = [360, 420, 640, 900];
+  for (const name of ['generator', 'tester', 'vault']) {
+    await page.setViewportSize({ width: widths[0], height: 600 });
+    await page.locator(`#tab-${name}`).click();
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 600 });
+      await aligned(`${name} tab at ${width}px`);
+    }
+  }
+  const wide = (await nav()).width;
+  await page.setViewportSize({ width: widths[0], height: 600 });
+  assert.ok((await nav()).width < wide, 'the navigation really changed width');
+  await page.locator('#lockVault').click();
+  await page.locator('#vaultLocked').waitFor({ state: 'visible' });
+  await page.setViewportSize({ width: widths[2], height: 600 });
+  await aligned('locked');
+  await page.locator('#vaultPassphrase').fill(PASS);
+  await page.locator('#vaultPassphrase').press('Enter');
+  await page.locator('#vaultUnlocked').waitFor({ state: 'visible' });
+  await page.setViewportSize({ width: widths[1], height: 600 });
+  await aligned('unlocked again');
+
   await page.locator('#tab-tester').click();
   const input = page.locator('#passwordInput');
   const rating = () => page.evaluate(() => ({ verdict: document.querySelector('#strengthVerdict').textContent, width: parseFloat(document.querySelector('#strengthBar').style.width) }));

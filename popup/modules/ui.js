@@ -20,9 +20,10 @@ function manageFocus() {
 }
 export function setView(id) {
   document.querySelectorAll('.view').forEach(el => el.classList.toggle('active', el.id === `view-${id}`));
-  document.querySelectorAll('.nav-item[data-view]').forEach(el => {
+  document.querySelectorAll('.nav-item[data-view]').forEach((el, index) => {
     const selected = el.dataset.view === id; el.classList.toggle('active', selected); el.setAttribute('aria-selected', String(selected));
-    if (selected) requestAnimationFrame(() => { $('navIndicator').style.width = `${el.offsetWidth}px`; $('navIndicator').style.transform = `translateX(${el.offsetLeft - 4}px)`; });
+    // The stylesheet places the indicator, so it follows any later change of width.
+    if (selected) $('navIndicator').style.setProperty('--tab-index', index);
   });
 }
 export function openSettingsPanel() {

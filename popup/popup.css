@@ -277,6 +277,9 @@ body[data-theme='dark'] .main-nav {
   top: 4px;
   left: 4px;
   height: calc(100% - 8px);
+  /* One of three tabs: the navigation has 4px of padding on each side and 4px between tabs. */
+  width: calc((100% - 16px) / 3);
+  transform: translateX(calc(var(--tab-index, 1) * (100% + 4px)));
   background: rgba(255, 255, 255, 0.85);
   border-radius: calc(var(--radius-lg) - 4px);
   box-shadow:
@@ -286,9 +289,9 @@ body[data-theme='dark'] .main-nav {
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(20px) saturate(1.5);
   -webkit-backdrop-filter: blur(20px) saturate(1.5);
-  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
   z-index: 1;
-  will-change: transform, width;
+  will-change: transform;
 }
 
 body[data-theme='dark'] .nav-indicator {
