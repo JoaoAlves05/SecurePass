@@ -471,6 +471,11 @@
                 <div class="settings-group-heading history-heading"><div><h4 id="historyHeading" tabindex="-1">History</h4><p class="row-sub">Deleted and changed accounts. Old passwords stay encrypted on this PC.</p></div><button id="clearCheckpointHistory" type="button" class="settings-text-action" hidden>Clear history</button></div>
                 <p id="historyStatus" class="settings-status" role="status" aria-live="polite"></p>
                 <button id="historyUnlock" type="button" class="secondary compact-btn" hidden>Unlock</button>
+                <div id="lastChange" class="history-item card" hidden>
+                  <h5 id="lastChangeTitle" class="history-name"></h5>
+                  <p id="lastChangeDetail" class="row-sub"></p>
+                  <div class="history-actions"><button id="lastChangeUndo" type="button" class="secondary compact-btn">Undo</button></div>
+                </div>
                 <div id="historyTools" hidden><label class="checkpoint-search" for="historySearch"><span class="visually-hidden">Search History</span><input id="historySearch" type="search" placeholder="Search website or username" autocomplete="off" maxlength="255" /></label></div>
                 <p id="historyNoMatch" class="row-sub" role="status" hidden>No account in History matches your search.</p>
                 <div id="historyList" class="history-groups">

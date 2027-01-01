@@ -18,7 +18,11 @@ export const vaultHandlers = new Map([
   ['UNLOCK_VAULT', async m => ({ data: await vault.unlockVault(validateMaster(m.passphrase)) })],
   ['LOCK_VAULT', async () => { await vault.lockVault(); return {}; }],
   ['LIST_CREDENTIALS', async () => withVaultLock(async () => ({ ...await vault.vaultStatus(), entries: await vault.listCredentials() }))],
-  ['STORE_CREDENTIAL', async m => ({ entry: await vault.storeCredential(validateEntry(m.entry)) })],
+  ['STORE_CREDENTIAL', async m => {
+    const report = {};
+    const entry = await vault.storeCredential(validateEntry(m.entry), report);
+    return { entry, ...report };
+  }],
   ['UPDATE_CREDENTIAL', async m => {
     const report = {};
     const entry = await vault.updateCredential(validateString(m.id, 64, 'id', true), validateEntry(m.updates, true), report);
@@ -44,6 +48,9 @@ export const vaultHandlers = new Map([
     await vault.removeFromHistory(validateString(m.accountId, 64, 'id', true), validateString(m.expectedRevision, 64, 'revision', true));
     return {};
   }],
+  ['LAST_CHANGE_REVIEW', async () => vault.reviewLastChange()],
+  ['LAST_CHANGE_UNDO', async m => vault.undoLastChange(validateString(m.id, 64, 'id', true), validateString(m.expectedRevision, 64, 'revision', true))],
+  ['CLEAR_HISTORY', async m => { await removeCheckpoints(validateMaster(m.passphrase), m.expectedRevision); return {}; }],
   ['KEEP_ALIVE', async () => ({ alive: await vault.keepAlive() })],
   ['AUTHORIZE_MASTER_PASSWORD', async (m, s) => {
     const owner = masterAuthorizationOwner(m, s);

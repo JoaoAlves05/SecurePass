@@ -169,7 +169,7 @@ export function removeCheckpoints(passphrase, expectedRevision, id) {
     for (const record of history) if (id && await snapshotId(record) !== id) next.push(record);
     if (id && next.length === history.length) throw new Error('Checkpoint no longer available.');
     session.assertGeneration(epoch);
-    await writeLocalVaultRecordRaw(active.record, active.record.revision, { historyOnly: true, recoveryRecords: next, expectedRecoveryRecords: history, history: id ? undefined : null });
+    await writeLocalVaultRecordRaw(active.record, active.record.revision, { historyOnly: true, recoveryRecords: next, expectedRecoveryRecords: history, history: id ? undefined : null, lastChange: id ? undefined : null });
   });
 }
 

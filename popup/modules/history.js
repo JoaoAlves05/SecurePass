@@ -76,6 +76,47 @@ function changedRow(row) {
   return item;
 }
 
+const LARGE_CHANGES = { clear: 'Cleared entries', import: 'Imported a backup' };
+const day = value => new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value));
+const accountsCount = count => `${count} ${count === 1 ? 'account' : 'accounts'}`;
+function renderLastChange(point) {
+  $('lastChange').hidden = !point;
+  $('lastChangeUndo').hidden = Boolean(point?.unreadable);
+  if (!point) { $('lastChangeTitle').textContent = $('lastChangeDetail').textContent = ''; return; }
+  $('lastChangeTitle').textContent = point.unreadable ? 'Last large change' : `${LARGE_CHANGES[point.type]} · ${when(point.at)}`;
+  $('lastChangeDetail').textContent = point.unreadable ? 'It can’t be read. Use Clear history to remove it.'
+    : `${accountsCount(point.count)} before it. Undo is available until ${day(point.until)}.`;
+}
+
+function undoDescription(review) {
+  const moves = [
+    `${accountsCount(review.leaving)} ${review.leaving === 1 ? 'leaves' : 'leave'} the vault`,
+    `${review.returning} ${review.returning === 1 ? 'comes' : 'come'} back`,
+    ...(review.reverting ? [`${review.reverting} ${review.reverting === 1 ? 'goes' : 'go'} back to how ${review.reverting === 1 ? 'it was' : 'they were'}`] : [])
+  ];
+  const later = review.kept
+    ? `${review.kept} ${review.kept === 1 ? 'account created or changed since then is' : 'accounts created or changed since then are'} kept in History.`
+    : 'Nothing created or changed since then needs to be kept in History.';
+  return `Your vault goes back to how it was before: ${accountsCount(review.count)}.\n${moves.join(', ')}.\n${later}`;
+}
+
+async function undoLastChange() {
+  if (!await ensureVaultAccessible('Unlock your vault to undo.')) return;
+  const review = await checked('LAST_CHANGE_REVIEW');
+  const result = await requestOperation({
+    title: `Undo “${LARGE_CHANGES[review.type]}” of ${when(review.at)}?`, description: undoDescription(review), cancelOnLock: true,
+    fields: review.requiresAuthentication ? [{ name: 'password', label: 'Master password', type: 'password' }] : [],
+    confirmLabel: 'Undo', busyLabel: 'Undoing…',
+    submit: async values => {
+      if (review.requiresAuthentication) await checked('UNLOCK_VAULT', { passphrase: values.password });
+      const answer = await checked('LAST_CHANGE_UNDO', { id: review.id, expectedRevision: review.revision });
+      if (answer.requiresAuthentication) throw new Error('Close this and choose Undo again to enter your master password.');
+      return answer;
+    }
+  });
+  if (result) showToast('Undone. Your vault is back to how it was.', 'success');
+}
+
 function renderRows() {
   const term = $('historySearch').value.trim().toLowerCase();
   const found = rows.filter(row => !term || `${row.site}\n${row.username}`.toLowerCase().includes(term));
@@ -149,6 +190,7 @@ function clear(message) {
   sequence++;
   rows = []; limit = PAGE;
   closeAccount();
+  renderLastChange();
   $('historySearch').value = '';
   renderRows();
   $('historyTools').hidden = true;
@@ -169,7 +211,11 @@ async function refresh() {
   try {
     const answer = await checked('HISTORY_LIST');
     if (request !== sequence) return;
-    if (answer.unreadable) return clear(HISTORY_UNREADABLE);
+    if (answer.unreadable) {
+      clear(HISTORY_UNREADABLE);
+      return renderLastChange(answer.lastChange);
+    }
+    renderLastChange(answer.lastChange);
     rows = answer.rows;
     $('historyTools').hidden = !rows.length;
     $('historyStatus').textContent = !rows.length ? EMPTY
@@ -282,6 +328,7 @@ function remainingCopies(detail) {
   return [
     detail.elsewhere.vault && 'The account stays in your vault as it is now.',
     detail.elsewhere.sameLogin && 'Another entry has the same website and username. It is not removed.',
+    detail.elsewhere.lastChange && `It is also kept in Last large change until ${day(detail.elsewhere.lastChange)}. To delete it there too, use Clear history, which deletes all of History and the Undo.`,
     'Backup files you exported earlier may still contain it.'
   ].filter(Boolean).join('\n');
 }
@@ -315,6 +362,7 @@ export function attachHistoryListeners() {
   });
   $('historyUnlock').addEventListener('click', () => runManagement(() => ensureVaultAccessible('Unlock your vault to see History.')));
   $('historyBack').addEventListener('click', backToList);
+  $('lastChangeUndo').addEventListener('click', () => runManagement(undoLastChange));
   $('historyRemove').addEventListener('click', () => runManagement(() => remove(account)));
   for (const id of ['historyList', 'historyVersions']) $(id).addEventListener('click', event => {
     const target = event.target.closest('button[data-history-action]');

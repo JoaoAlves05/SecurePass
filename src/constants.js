@@ -1,6 +1,7 @@
 export const VAULT_KEY = 'securepassVault';
 // A key of its own in the same object store, so that 0.3.x can still open the database.
 export const HISTORY_KEY = 'accountHistory';
+export const LAST_CHANGE_KEY = 'lastLargeChange';
 export const META_KEY = 'securepassMeta';
 export const SECUREPASS_DB_NAME = 'SecurePassDB';
 export const BIOMETRIC_SESSION_PASSPHRASE_KEY = 'biometricSessionPassphrase';

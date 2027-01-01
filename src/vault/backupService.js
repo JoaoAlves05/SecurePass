@@ -5,6 +5,7 @@ import { withVaultOperation } from './queue.js';
 import { createRecord, encryptEntries } from './crypto.js';
 import { formatProblem } from './format.js';
 import { assertCurrent, commitVault } from './repository.js';
+import { createPoint } from './lastChange.js';
 import { commitLocalRecovery } from './recovery.js';
 import * as session from './session.js';
 const PREVIEW = 'backupPreview';
@@ -76,8 +77,9 @@ export function commitBackup({ data, backupPassword, token, newMasterPassword })
       }
       await assertCurrent(current);
       const next = await encryptEntries(current, plan.entries, state.bytes, undefined, { allowRestore: true });
+      const point = await createPoint('import', current, state.entries, plan.entries, state.bytes);
       session.assertGeneration(epoch);
-      await commitVault(next, current.revision, { before: state.entries, after: plan.entries, bytes: state.bytes, report });
+      await commitVault(next, current.revision, { before: state.entries, after: plan.entries, bytes: state.bytes, point, report });
       await session.activate(next, plan.entries, state.bytes, epoch);
     } else {
       const next = await createRecord(plan.entries, validateMaster(newMasterPassword, true));

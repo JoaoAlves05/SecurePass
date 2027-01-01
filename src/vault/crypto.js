@@ -104,6 +104,14 @@ export async function encryptEntries(previous, entries, bytes, parents = [previo
   return record;
 }
 
+// Brings back exactly what was saved, deletion history included, as a new revision of `current`.
+export async function restorePayload(current, payload, bytes) {
+  const record = { ...current, revision: crypto.randomUUID(), parents: [...new Set([current.revision, ...current.parents])].slice(0, 160), updatedAt: new Date().toISOString() };
+  record.data = await seal(createPayload(payload.entries, payload), await payloadKey(bytes), dataContext(record));
+  validateRecord(record);
+  return record;
+}
+
 // Historical contents share the active protection, retaining their content ID/date.
 export async function protectCheckpoint(previous, entries, active, bytes, history) {
   entries = validateVaultEntries(entries);

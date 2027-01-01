@@ -26,7 +26,7 @@ export async function commitLocalRecovery(next, entries, expectedRecord, epoch, 
   await setStorage('local', { localRestorePending: { revision: next.record.revision, preserveBiometric: Boolean(expectedRecord && expectedRecord.keyEpoch === next.record.keyEpoch) } });
   session.assertGeneration(epoch);
   if (expectedRecord) await commitVault(next.record, recordRevision(expectedRecord), { before, after: entries, bytes: next.bytes, report });
-  else await commitRecord(next.record, null, { history: null });
+  else await commitRecord(next.record, null, { history: null, lastChange: null });
   await finishLocalRecovery();
   await session.activate(next.record, entries, next.bytes, epoch);
 }

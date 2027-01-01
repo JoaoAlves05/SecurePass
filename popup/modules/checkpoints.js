@@ -64,10 +64,12 @@ async function deleteHistory(selected) {
   const result = await requestOperation({
     layout: 'recovery',
     title: selected ? 'Remove checkpoint' : 'Clear history',
-    description: selected ? 'Delete this local recovery point. Your current vault is kept.' : 'Permanently delete History and all saved checkpoints on this device. Your current vault and exported backups are kept. Future changes are recorded again.',
+    description: selected ? 'Delete this local recovery point. Your current vault is kept.' : 'Permanently delete History, the Undo of the last large change and all saved checkpoints on this device. Your current vault and exported backups are kept. Future changes are recorded again.',
     fields: [{ name: 'password', label: 'Current master password', type: 'password' }], danger: true,
     confirmLabel: selected ? 'Remove checkpoint' : 'Clear history',
-    submit: values => checked('REMOVE_CHECKPOINTS', { passphrase: values.password, expectedRevision: status.revision, id: selected?.id })
+    submit: values => selected
+      ? checked('REMOVE_CHECKPOINTS', { passphrase: values.password, expectedRevision: status.revision, id: selected.id })
+      : checked('CLEAR_HISTORY', { passphrase: values.password, expectedRevision: status.revision })
   });
   if (result) showToast(selected ? 'Checkpoint removed.' : 'History cleared.', 'success');
 }

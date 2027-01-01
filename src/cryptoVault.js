@@ -1,12 +1,14 @@
 // Public vault service. Only background handlers call mutations; UI and content use messages.
-import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, readRecoveryRecords, readHistoryRecord } from './utils/storage.js';
+import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, readRecoveryRecords, readHistoryRecord, readLastChange } from './utils/storage.js';
 import { openHistory, sealHistory } from './vault/historyRecord.js';
 import { validateEntry, validateImportData, validateMaster, MAX_ENTRIES, MAX_VAULT_BYTES } from './validation.js';
-import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, protectCheckpoint, validateRecord } from './vault/crypto.js';
+import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, protectCheckpoint, restorePayload, validateRecord } from './vault/crypto.js';
 import { formatProblem } from './vault/format.js';
 import { withVaultOperation as operation } from './vault/queue.js';
-import { loadRecord, commitRecord, commitVault, assertCurrent } from './vault/repository.js';
+import { loadRecord, commitRecord, commitVault, commitUndo, assertCurrent } from './vault/repository.js';
 import * as session from './vault/session.js';
+import { createPoint, openPoint, openPointContents, sealPoint, undoPlan, expired, expiresAt, LAST_CHANGE_UNREADABLE } from './vault/lastChange.js';
+import { afterOpen } from './vault/housekeeping.js';
 import { summarize, versionsOf, changedFields, wouldDuplicate, HISTORY_LIMIT_BYTES } from './vault/accountHistory.js';
 import { HISTORY_UNREADABLE } from './historyWarnings.js';
 import { issueMasterAuthorization, consumeMasterAuthorization } from './vault/masterAuthorization.js';
@@ -29,7 +31,7 @@ export function initializeVault(passphrase) {
     if (await loadRecord()) return false;
     const { record, bytes } = await createRecord([], passphrase);
     session.assertGeneration(epoch);
-    await commitRecord(record, null, { history: null });
+    await commitRecord(record, null, { history: null, lastChange: null });
     await session.activate(record, [], bytes, epoch, { authenticated: true });
     return true;
   });
@@ -52,6 +54,7 @@ export function unlockVault(passphrase, authorizationOwner) {
     session.assertGeneration(epoch);
     await setStorage('session', { unlockAttempts: { count: 0, until: 0 } });
     await session.activate(record, decrypted.entries, decrypted.bytes, epoch, { authenticated: true });
+    await afterOpen(record, decrypted.bytes);
     await removeStorage('local', ['securepassMeta', 'securepassTrustedDeviceKey']);
     const authorization = authorizationOwner ? await issueMasterAuthorization(record, authorizationOwner) : {};
     session.assertGeneration(epoch);
@@ -65,7 +68,7 @@ export async function requireVault({ touch = false } = {}) {
   return session.current(record, { touch });
 }
 
-async function mutate(transform, epoch, { report, ...options } = {}) {
+async function mutate(transform, epoch, { report, largeChange, ...options } = {}) {
   const state = await requireVault();
   await assertCurrent(state.record);
   session.assertGeneration(epoch);
@@ -76,8 +79,9 @@ async function mutate(transform, epoch, { report, ...options } = {}) {
   if (contents(entries) === previousContents) return state.entries;
   if (entries.length > MAX_ENTRIES || new TextEncoder().encode(JSON.stringify({ entries })).length > MAX_VAULT_BYTES) throw new Error('Vault capacity reached (5,000 entries or 3 MB). Export a backup before reducing entries.');
   const record = await encryptEntries(state.record, entries, state.bytes, undefined, options);
+  const point = largeChange ? await createPoint(largeChange, state.record, before, entries, state.bytes) : undefined;
   session.assertGeneration(epoch);
-  await commitVault(record, state.record.revision, { before, after: entries, bytes: state.bytes, report });
+  await commitVault(record, state.record.revision, { before, after: entries, bytes: state.bytes, point, report });
   await session.activate(record, entries, state.bytes, epoch);
   return entries;
 }
@@ -88,13 +92,13 @@ function normalize(entry, existing) {
     id: existing?.id || entry.id || crypto.randomUUID(), createdAt: existing?.createdAt || entry.createdAt || now, updatedAt: now };
 }
 
-export function storeCredential(entry) {
+export function storeCredential(entry, report) {
   return operation(async epoch => {
     const normalized = normalize(entry);
     await mutate(entries => {
       if (entries.some(e => e.id === normalized.id)) throw new Error('Credential ID already exists.');
       return [...entries, normalized];
-    }, epoch);
+    }, epoch, { report });
     return normalized;
   });
 }
@@ -126,7 +130,7 @@ export function clearVaultEntries(passphrase, expectedRevision, report) {
     if (expectedRevision !== undefined && state.record.revision !== expectedRevision) throw new Error('Vault changed. Review the deletion again.');
     await decryptRecord(state.record, validateMaster(passphrase));
     session.assertGeneration(epoch);
-    await mutate(() => [], epoch, { report });
+    await mutate(() => [], epoch, { report, largeChange: 'clear' });
   });
 }
 
@@ -155,8 +159,59 @@ export function historyList() {
       rows: summarize(items, state.entries), revision: state.record.revision,
       ...(size >= FULL_HISTORY_BYTES && items.length ? { startsAt: items[0].at } : {})
     }));
+    const state = await requireVault();
+    let lastChange;
+    try {
+      const point = await currentPoint(state);
+      if (point) lastChange = { type: point.meta.type, at: point.meta.at, until: expiresAt(point.meta), count: point.meta.count };
+    } catch { lastChange = { unreadable: true }; }
     session.assertGeneration(epoch);
-    return answer;
+    return { ...answer, ...(lastChange && { lastChange }) };
+  });
+}
+
+// The point of the last large change while it can still be used. An expired one is deleted.
+async function currentPoint(state) {
+  const stored = await readLastChange();
+  if (!stored) return null;
+  const point = await openPoint(stored, state.record, state.bytes);
+  if (!expired(point.meta)) return point;
+  await commitRecord(state.record, state.record.revision, { historyOnly: true, lastChange: null });
+  return null;
+}
+async function usablePoint(state) {
+  const point = await currentPoint(state);
+  if (!point) throw new Error('This can no longer be undone.');
+  return point;
+}
+
+export function reviewLastChange() {
+  return operation(async epoch => {
+    const state = await requireVault();
+    const point = await usablePoint(state);
+    const previous = await openPointContents(point, state.bytes);
+    const { later, ...counts } = await undoPlan(state.entries, previous.entries, point.meta);
+    session.assertGeneration(epoch);
+    const { id, type, at, count } = point.meta;
+    return { id, type, at, until: expiresAt(point.meta), count, ...counts, kept: later.length, revision: state.record.revision, requiresAuthentication: !session.hasRecentAuthentication(state) };
+  });
+}
+
+export function undoLastChange(id, expectedRevision) {
+  return operation(async epoch => {
+    const state = await requireVault();
+    await assertCurrent(state.record);
+    if (state.record.revision !== expectedRevision) throw new Error('Vault changed. Review the undo again.');
+    const point = await usablePoint(state);
+    if (point.meta.id !== id) throw new Error('Review the undo again.');
+    if (!session.hasRecentAuthentication(state)) return { requiresAuthentication: true };
+    const previous = await openPointContents(point, state.bytes);
+    const { later } = await undoPlan(state.entries, previous.entries, point.meta);
+    const record = await restorePayload(state.record, previous, state.bytes);
+    session.assertGeneration(epoch);
+    await commitUndo(record, state.record.revision, { later, restored: previous.entries, bytes: state.bytes });
+    await session.activate(record, previous.entries, state.bytes, epoch);
+    return { undone: true };
   });
 }
 
@@ -174,6 +229,12 @@ export function historyVersions(accountId) {
         elsewhere: { vault: Boolean(current), sameLogin: state.entries.some(login) || items.some(item => login(item.entry)) }
       };
     });
+    if (!answer.unreadable) {
+      const state = await requireVault();
+      // A point that cannot be read is reported by the list; here there is nothing to say about it.
+      const point = await currentPoint(state).catch(() => null);
+      if (point?.meta.before.includes(accountId)) answer.elsewhere.lastChange = expiresAt(point.meta);
+    }
     session.assertGeneration(epoch);
     return answer;
   });
@@ -278,14 +339,20 @@ async function rotateMasterPassword(state, newPassphrase, epoch) {
     try { versions = await openHistory(stored, state.record, state.bytes); }
     catch { throw new Error('History can’t be read. Use Clear history in Backups & recovery before changing your master password. No password was changed.'); }
   }
+  let point; let pointContents;
+  try {
+    point = await currentPoint(state);
+    pointContents = point && await openPointContents(point, state.bytes);
+  } catch { throw new Error(`${LAST_CHANGE_UNREADABLE} No password was changed.`); }
   const historyState = await decryptPayloadWithKey(state.record, state.bytes);
   const rotated = await createRecord(state.entries, newPassphrase, { vaultId: state.record.vaultId, parents: [state.record.revision, ...state.record.parents], history: historyState });
   const protectedHistory = [];
   for (let i = 0; i < history.length; i++) protectedHistory.push(await protectCheckpoint(history[i], contents[i].entries, rotated.record, rotated.bytes, contents[i]));
   const resealed = versions ? await sealHistory(versions, rotated.record, rotated.bytes) : undefined;
+  const movedPoint = point && await sealPoint(await protectCheckpoint(point.record, pointContents.entries, rotated.record, rotated.bytes, pointContents), point.meta, rotated.record, rotated.bytes);
   session.assertGeneration(epoch);
   try {
-    await commitRecord(rotated.record, state.record.revision, { recoveryRecords: protectedHistory, expectedRecoveryRecords: history, history: resealed });
+    await commitRecord(rotated.record, state.record.revision, { recoveryRecords: protectedHistory, expectedRecoveryRecords: history, history: resealed, lastChange: movedPoint });
   } catch (error) {
     if (error?.name !== 'QuotaExceededError') throw error;
     throw new Error('There is not enough storage space to re-encrypt your vault and History. Use Clear history in Backups & recovery and try again. No password was changed.');
@@ -310,6 +377,7 @@ export function unlockWithBiometricKey(bytes, vaultId, keyEpoch, expectedEpoch, 
     if (record?.vaultId !== vaultId || record.keyEpoch !== keyEpoch) throw new Error('Biometric setup was revoked. Use the master password.');
     const entries = await decryptWithKey(record, bytes);
     await session.activate(record, entries, bytes, epoch, { authenticated: true });
+    await afterOpen(record, bytes);
     const authorization = authorizationOwner ? await issueMasterAuthorization(record, authorizationOwner) : {};
     session.assertGeneration(epoch);
     return authorization;

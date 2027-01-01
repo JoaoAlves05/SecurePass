@@ -1,5 +1,5 @@
 import { formatProblem } from '../vault/format.js';
-import { VAULT_KEY, HISTORY_KEY, SECUREPASS_DB_NAME, DB_VERSION, DB_STORE_NAME } from '../constants.js';
+import { VAULT_KEY, HISTORY_KEY, LAST_CHANGE_KEY, SECUREPASS_DB_NAME, DB_VERSION, DB_STORE_NAME } from '../constants.js';
 
 function handleRuntimeError(reject) {
   const err = chrome.runtime?.lastError;
@@ -110,8 +110,9 @@ export async function readLocalVaultRecordRaw() {
 
 export const CHECKPOINT_LIMIT = 3;
 
-// `history` is the account history to store with this write: undefined leaves it, null deletes it.
-export async function writeLocalVaultRecordRaw(record, expectedRevision, { recoveryRecords, expectedRecoveryRecords, historyOnly = false, history } = {}) {
+// `history` is the account history and `lastChange` the point of the last large change to store with
+// this write: undefined leaves them, null deletes them.
+export async function writeLocalVaultRecordRaw(record, expectedRevision, { recoveryRecords, expectedRecoveryRecords, historyOnly = false, history, lastChange } = {}) {
   const db = await getDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(DB_STORE_NAME, 'readwrite');
@@ -145,6 +146,8 @@ export async function writeLocalVaultRecordRaw(record, expectedRevision, { recov
           else if (previous && !historyOnly) store.put([previous, ...existing].slice(0, CHECKPOINT_LIMIT), 'recovery');
           if (history === null) store.delete(HISTORY_KEY);
           else if (history !== undefined) store.put(history, HISTORY_KEY);
+          if (lastChange === null) store.delete(LAST_CHANGE_KEY);
+          else if (lastChange !== undefined) store.put(lastChange, LAST_CHANGE_KEY);
           if (!historyOnly) store.put(record, VAULT_KEY);
         } catch (error) {
           failure = error;
@@ -157,11 +160,13 @@ export async function writeLocalVaultRecordRaw(record, expectedRevision, { recov
   });
 }
 
-export async function readHistoryRecord() {
+export const readHistoryRecord = () => readStored(HISTORY_KEY);
+export const readLastChange = () => readStored(LAST_CHANGE_KEY);
+async function readStored(key) {
   const db = await getDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(DB_STORE_NAME, 'readonly');
-    const request = tx.objectStore(DB_STORE_NAME).get(HISTORY_KEY);
+    const request = tx.objectStore(DB_STORE_NAME).get(key);
     tx.oncomplete = () => { db.close(); resolve(request.result || null); };
     tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('History read failed.')); };
   });

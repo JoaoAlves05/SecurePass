@@ -256,6 +256,24 @@ try {
   await popup.locator('#wholeVault').scrollIntoViewIfNeeded();
   await capture('history-whole-vault');
 
+  // A clear can be undone from the screen, and only what came after it is kept.
+  const beforeClear = await accounts();
+  await send(popup, 'CLEAR_VAULT_ENTRIES', { passphrase: PASS });
+  await add('https://after.example', 'ana', 'Fictional added afterwards');
+  await openBackups();
+  await popup.locator('#lastChange').waitFor({ state: 'visible' });
+  assert.match(await popup.locator('#lastChangeTitle').textContent(), /^Cleared entries · today/);
+  assert.match(await popup.locator('#lastChangeDetail').textContent(), new RegExp(`^${beforeClear.length} accounts before it. Undo is available until `));
+  await capture('history-last-change');
+  await popup.locator('#lastChangeUndo').click();
+  await popup.locator('#operationDialog').waitFor({ state: 'visible' });
+  assert.equal(await popup.locator('#operationDescription').textContent(), `Your vault goes back to how it was before: ${beforeClear.length} accounts.\n1 account leaves the vault, ${beforeClear.length} come back.\n1 account created or changed since then is kept in History.`);
+  await capture('history-undo');
+  await confirmRestore();
+  assert.deepEqual((await accounts()).map(item => four(item)), beforeClear.map(item => four(item)));
+  await popup.locator('#lastChange').waitFor({ state: 'hidden' });
+  await row('after.example').waitFor();
+
   // Search and paging.
   for (let i = 0; i < 55; i++) await add(`https://many${String(i).padStart(2, '0')}.example`, 'ana', `Fictional many ${i}`);
   await send(popup, 'CLEAR_VAULT_ENTRIES', { passphrase: PASS });
@@ -312,7 +330,7 @@ try {
   await popup.locator('#clearCheckpointHistory').click();
   await popup.locator('#operationDialog').waitFor({ state: 'visible' });
   assert.equal(await popup.locator('#operationTitle').textContent(), 'Clear history');
-  assert.match(await popup.locator('#operationDescription').textContent(), /History and all saved checkpoints/);
+  assert.match(await popup.locator('#operationDescription').textContent(), /History, the Undo of the last large change and all saved checkpoints/);
   await popup.locator('#operation-password').fill(PASS);
   await capture('history-clear');
   await confirmRestore();
