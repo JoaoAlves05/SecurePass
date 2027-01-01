@@ -1,5 +1,5 @@
 // Public vault service. Only background handlers call mutations; UI and content use messages.
-import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, readHistoryRecord, readLastChange, deleteCheckpoints } from './utils/storage.js';
+import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, readHistoryRecord, readLastChange } from './utils/storage.js';
 import { openHistory, sealHistory } from './vault/historyRecord.js';
 import { validateEntry, validateImportData, validateMaster, MAX_ENTRIES, MAX_VAULT_BYTES } from './validation.js';
 import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, reprotectRecord, restorePayload, validateRecord } from './vault/crypto.js';
@@ -34,9 +34,9 @@ export function initializeVault(passphrase) {
     if (await loadRecord()) return false;
     const { record, bytes } = await createRecord([], passphrase);
     session.assertGeneration(epoch);
-    await deleteCheckpoints();
     await commitRecord(record, null, { history: null, lastChange: null });
     await session.activate(record, [], bytes, epoch, { authenticated: true });
+    await afterOpen(record, bytes);
     return true;
   });
 }

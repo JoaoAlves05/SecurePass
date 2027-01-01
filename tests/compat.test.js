@@ -109,6 +109,19 @@ test('v2-checkpoints.json: a vault that does not open keeps its checkpoints', as
   assert.equal((await vault.vaultStatus()).checkpointsRemoved, undefined);
 });
 
+test('old checkpoints survive a first vault that could not be written', async () => {
+  const data = await fixture('v2-checkpoints.json');
+  await putCheckpoints(data.recovery);
+  const { IDBObjectStore } = await import('fake-indexeddb'); const original = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = () => { throw new DOMException('Full.', 'QuotaExceededError'); };
+  try { await assert.rejects(vault.initializeVault(MASTER)); }
+  finally { IDBObjectStore.prototype.put = original; }
+  assert.deepEqual(await storedCheckpoints(), data.recovery);
+  await vault.initializeVault(MASTER);
+  assert.deepEqual(await storedCheckpoints(), []);
+  assert.equal((await vault.vaultStatus()).checkpointsRemoved, true);
+});
+
 test('v2-checkpoints.json: an older-password checkpoint no longer blocks a password change', async () => {
   await install(await fixture('v2-checkpoints.json'));
   await vault.unlockVault(MASTER);

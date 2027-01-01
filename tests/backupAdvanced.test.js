@@ -108,11 +108,16 @@ test('a failed write while creating a vault from a backup leaves no vault and re
     if (args[1] === 'securepassVault') request.addEventListener('success', () => this.transaction.abort());
     return request;
   };
+  const { putCheckpoints, storedCheckpoints } = await import('./helpers/checkpoints.js');
+  await putCheckpoints([{ revision: 'left-over' }]);
   try { await assert.rejects(recovery.commitLocalRecovery(next, [entry('restored')], session.generation()), /aborted/); }
   finally { IDBObjectStore.prototype.put = original; }
   await recovery.reconcileLocalRecovery();
   assert.equal(await storage.readLocalVaultRecordRaw(), null);
   assert.equal(areas.local.localRestorePending, undefined);
+  assert.equal((await storedCheckpoints()).length, 1, 'kept until a current vault opens');
+  await recovery.commitLocalRecovery(next, [entry('restored')], session.generation());
+  assert.deepEqual(await storedCheckpoints(), []);
 });
 
 test('blocked erasure stays pending and requires explicit retry', async () => {

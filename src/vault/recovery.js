@@ -2,9 +2,10 @@ import { withVaultOperation } from './queue.js';
 import { decryptRecord } from './crypto.js';
 import { commitRecord } from './repository.js';
 import { validateMaster } from '../validation.js';
-import { readLocalVaultRecordRaw, getStorage, removeStorage, clearStorage, deleteIndexedDb, setStorage, deleteCheckpoints } from '../utils/storage.js';
+import { readLocalVaultRecordRaw, getStorage, removeStorage, clearStorage, deleteIndexedDb, setStorage } from '../utils/storage.js';
 import { clearHibpCache } from '../hibp.js';
 import * as session from './session.js';
+import { afterOpen } from './housekeeping.js';
 // Caller holds the shared operation lock. This is safe to repeat after a worker restart.
 export async function finishLocalRecovery() {
   const pending = (await getStorage('local', 'localRestorePending')).localRestorePending;
@@ -23,10 +24,10 @@ export async function commitLocalRecovery(next, entries, epoch) {
   // This durable safety marker lets startup finish the setup if a later storage write fails.
   await setStorage('local', { localRestorePending: { revision: next.record.revision } });
   session.assertGeneration(epoch);
-  await deleteCheckpoints();
   await commitRecord(next.record, null, { history: null, lastChange: null });
   await finishLocalRecovery();
   await session.activate(next.record, entries, next.bytes, epoch);
+  await afterOpen(next.record, next.bytes);
 }
 export function wipeDevice(passphrase, { force = false, confirmation } = {}) {
   return withVaultOperation(async epoch => {

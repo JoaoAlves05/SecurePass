@@ -176,4 +176,3 @@ async function readStored(key) {
     tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('History read failed.')); };
   });
 }
-
