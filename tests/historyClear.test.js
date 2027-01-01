@@ -7,6 +7,7 @@ const vault = await import('../src/cryptoVault.js');
 const storage = await import('../src/utils/storage.js');
 const checkpoints = await import('../src/vault/checkpoints.js');
 const { wipeDevice } = await import('../src/vault/recovery.js');
+const { createRecord } = await import('../src/vault/crypto.js');
 const PASS = 'Disposable clear master 123!';
 const NEXT = 'Disposable clear master 456!';
 const entry = { id: 'a', site: 'https://a.example', username: 'a', password: 'Fictional a secret' };
@@ -47,6 +48,16 @@ test('removing one checkpoint leaves the history as it was', async () => {
   const [point] = await checkpoints.checkpointStatus();
   await checkpoints.removeCheckpoints(PASS, await revision(), point.id);
   assert.deepEqual(await storage.readHistoryRecord(), history);
+});
+
+test('unlocking an older checkpoint leaves the history as it was', async () => {
+  const older = await createRecord([entry], NEXT);
+  const active = await storage.readLocalVaultRecordRaw();
+  await storage.writeLocalVaultRecordRaw(active, active.revision, { historyOnly: true, recoveryRecords: [older.record] });
+  const history = await storage.readHistoryRecord();
+  await checkpoints.unlockCheckpoint(older.record.revision, NEXT, active.revision);
+  assert.deepEqual(await storage.readHistoryRecord(), history);
+  assert.deepEqual(await storage.readLocalVaultRecordRaw(), active);
 });
 
 test('a wrong password clears nothing', async () => {
