@@ -156,6 +156,8 @@ export function recoverCheckpoint(token, entryId, owner) {
   });
 }
 
+// Without an id this is "Clear history": the account history goes too, and is never opened, so one
+// that cannot be read can always be cleared.
 export function removeCheckpoints(passphrase, expectedRevision, id) {
   validateMaster(passphrase);
   return withVaultOperation(async epoch => {
@@ -167,7 +169,7 @@ export function removeCheckpoints(passphrase, expectedRevision, id) {
     for (const record of history) if (id && await snapshotId(record) !== id) next.push(record);
     if (id && next.length === history.length) throw new Error('Checkpoint no longer available.');
     session.assertGeneration(epoch);
-    await writeLocalVaultRecordRaw(active.record, active.record.revision, { historyOnly: true, recoveryRecords: next, expectedRecoveryRecords: history });
+    await writeLocalVaultRecordRaw(active.record, active.record.revision, { historyOnly: true, recoveryRecords: next, expectedRecoveryRecords: history, history: id ? undefined : null });
   });
 }
 

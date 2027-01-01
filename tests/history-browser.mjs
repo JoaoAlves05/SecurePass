@@ -223,8 +223,43 @@ try {
   assert.equal(await popup.locator('#historyAccountTitle').textContent(), '');
   await capture('history-locked');
 
-  // The wide management page, in the dark theme.
+  // A history that cannot be read, with no checkpoint left, is cleared from the screen.
   await send(popup, 'UNLOCK_VAULT', { passphrase: PASS });
+  for (const point of (await send(popup, 'RECOVERY_ARCHIVE_STATUS')).snapshots) {
+    await send(popup, 'REMOVE_CHECKPOINTS', { passphrase: PASS, id: point.id, expectedRevision: (await send(popup, 'VAULT_STATUS')).status.revision });
+  }
+  const storedHistory = () => popup.evaluate(async () => Boolean(await (await import('../src/utils/storage.js')).readHistoryRecord()));
+  await popup.evaluate(async () => {
+    const storage = await import('../src/utils/storage.js');
+    const stored = await storage.readHistoryRecord();
+    const db = await storage.getDB();
+    await new Promise(resolve => { const tx = db.transaction('vault', 'readwrite'); tx.objectStore('vault').put({ ...stored, data: new ArrayBuffer(32) }, 'accountHistory'); tx.oncomplete = resolve; });
+    db.close();
+  });
+  await openBackups();
+  await popup.waitForFunction(() => document.querySelector('#historyStatus').textContent.includes('History can’t be read'));
+  assert.equal(await popup.locator('#historyList > *').count(), 0);
+  await capture('history-unreadable');
+  await popup.locator('#clearCheckpointHistory').click();
+  await popup.locator('#operationDialog').waitFor({ state: 'visible' });
+  assert.equal(await popup.locator('#operationTitle').textContent(), 'Clear history');
+  assert.match(await popup.locator('#operationDescription').textContent(), /History and all saved checkpoints/);
+  await popup.locator('#operation-password').fill(PASS);
+  await capture('history-clear');
+  await confirmRestore();
+  await popup.waitForFunction(() => document.querySelector('#historyStatus').textContent.startsWith('Nothing here yet.'));
+  assert.equal(await storedHistory(), false);
+  await send(popup, 'AUTHORIZE_MASTER_PASSWORD', { passphrase: PASS, clientId: '00000000-0000-4000-8000-000000000001' }).then(({ authorization }) =>
+    send(popup, 'CHANGE_MASTER_PASSWORD', { authorization, newPassphrase: `${PASS} next`, clientId: '00000000-0000-4000-8000-000000000001' }));
+  await send(popup, 'LOCK_VAULT');
+  await send(popup, 'UNLOCK_VAULT', { passphrase: `${PASS} next` });
+  // Something to show again.
+  await add('https://bank.example', 'ana', 'Fictional bank login');
+  await send(popup, 'DELETE_CREDENTIAL', { id: (await accounts()).find(item => item.site === 'https://bank.example').id });
+  await send(popup, 'LOCK_VAULT');
+
+  // The wide management page, in the dark theme.
+  await send(popup, 'UNLOCK_VAULT', { passphrase: `${PASS} next` });
   await popup.emulateMedia({ colorScheme: 'dark' });
   await popup.setViewportSize({ width: 1100, height: 800 });
   await popup.goto(`${popup.url().split('?')[0].split('#')[0]}?manage=1#backupsSection`);

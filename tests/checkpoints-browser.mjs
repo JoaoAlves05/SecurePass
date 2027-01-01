@@ -186,7 +186,7 @@ try {
   await page.reload(); await page.locator('#openSettings').click();
   await openWholeVault(page);
   const beforeClear = (await send(page, 'LIST_CREDENTIALS')).entries;
-  await page.locator('#clearCheckpointHistory').click(); await title(page, 'Clear checkpoint history');
+  await page.locator('#clearCheckpointHistory').click(); await title(page, 'Clear history');
   await page.locator('#operation-password').fill('Wrong current password'); await page.locator('#operationConfirm').click();
   await page.locator('#operationError').waitFor({ state: 'visible' });
   await page.locator('#operation-password').fill(NEXT); await page.locator('#operationConfirm').click(); await idle(page);

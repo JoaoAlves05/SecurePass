@@ -14,7 +14,6 @@ export function renderCheckpoints(snapshots) {
   const list = $('snapshotList');
   const focused = list.contains(document.activeElement) ? { id: document.activeElement.dataset.snapshotId, action: document.activeElement.dataset.snapshotAction } : null;
   list.replaceChildren();
-  $('clearCheckpointHistory').hidden = !snapshots.length;
   $('recoveryStatus').textContent = snapshots.length
     ? `${plural(snapshots.length, 'automatic checkpoint')}. Up to 3 previous states are kept on this device.`
     : 'No checkpoints yet. They are saved automatically when your vault contents change.';
@@ -60,17 +59,17 @@ export async function handleCheckpointAction(selected, action) {
 }
 
 async function deleteHistory(selected) {
-  if (!await ensureVaultAccessible('Unlock your vault before removing recovery history.')) return;
+  if (!await ensureVaultAccessible('Unlock your vault before removing history.')) return;
   const { status } = await checked('VAULT_STATUS');
   const result = await requestOperation({
     layout: 'recovery',
-    title: selected ? 'Remove checkpoint' : 'Clear checkpoint history',
-    description: selected ? 'Delete this local recovery point. Your current vault is kept.' : 'Delete all local checkpoints. Your current vault and exported backups are kept. Future changes will create new checkpoints.',
+    title: selected ? 'Remove checkpoint' : 'Clear history',
+    description: selected ? 'Delete this local recovery point. Your current vault is kept.' : 'Permanently delete History and all saved checkpoints on this device. Your current vault and exported backups are kept. Future changes are recorded again.',
     fields: [{ name: 'password', label: 'Current master password', type: 'password' }], danger: true,
-    confirmLabel: selected ? 'Remove checkpoint' : 'Clear local history',
+    confirmLabel: selected ? 'Remove checkpoint' : 'Clear history',
     submit: values => checked('REMOVE_CHECKPOINTS', { passphrase: values.password, expectedRevision: status.revision, id: selected?.id })
   });
-  if (result) showToast(selected ? 'Checkpoint removed.' : 'Local checkpoint history cleared.', 'success');
+  if (result) showToast(selected ? 'Checkpoint removed.' : 'History cleared.', 'success');
 }
 
 async function refreshCheckpoints() {
@@ -87,7 +86,6 @@ async function refreshCheckpoints() {
 function forget() {
   sequence++;
   $('snapshotList').replaceChildren();
-  $('clearCheckpointHistory').hidden = true;
   $('recoveryStatus').textContent = 'Checking saved versions…';
 }
 
@@ -101,4 +99,6 @@ export function attachCheckpointListeners() {
   });
   $('clearCheckpointHistory').addEventListener('click', () => runManagement(() => deleteHistory()));
   document.addEventListener('vault-ui-locked', forget);
+  // Offered whenever there is a vault: it is the way out of a history that cannot be read.
+  document.addEventListener('vault-ui-state', () => { $('clearCheckpointHistory').hidden = !state.vaultInitialized; });
 }
