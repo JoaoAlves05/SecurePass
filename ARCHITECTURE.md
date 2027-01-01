@@ -36,7 +36,7 @@ A message type outside its context's allowlist is rejected. Adding a route there
 
 A vault record (format 2, the only one opened or written, see `src/vault/format.js`) has a random vault ID, a key epoch, a revision and the revision's parents. Credentials live in one AES-256-GCM ciphertext under a random 256-bit **data key**. The master password is never stored. It goes through PBKDF2-SHA-256 (600,000 iterations, random 128-bit salt) to derive a key that wraps the data key. A fresh 96-bit IV is used for every encryption. Both ciphertexts carry GCM additional authenticated data: the data ciphertext is bound to the format version, vault ID, key epoch, revision and parents, and the wrapped key to the vault ID and key epoch. A ciphertext therefore cannot be moved to another vault or revision unnoticed.
 
-Changing the master password deliberately generates a fresh data key: it creates a new record and re-encrypts the retained checkpoints and the account history in the same IndexedDB transaction, instead of only re-wrapping the old key. A record in any other format, older or newer, is refused with a message and left as stored; the write transaction itself will not replace it.
+Changing the master password deliberately generates a fresh data key: it creates a new record and re-encrypts the account history and the point of the last large change in the same IndexedDB transaction, instead of only re-wrapping the old key. A record in any other format, older or newer, is refused with a message and left as stored; the write transaction itself will not replace it.
 
 The decrypted payload (`src/vault/payload.js`) holds entries, deletion tombstones and restore provenance. See [docs/VAULT_PAYLOAD.md](docs/VAULT_PAYLOAD.md).
 
@@ -53,9 +53,9 @@ Locking increments a generation counter first, so any asynchronous work that sta
 
 ### Writing safely
 
-Every mutation works on a copy and runs under one exclusive Web Lock (`securepass-vault`, in `src/operationQueue.js`) that also serializes work across extension contexts. The commit in `src/utils/storage.js` runs in a single IndexedDB transaction that writes the new record and keeps the previous one as a checkpoint. It compares the stored revision with the one the caller read, so a stale writer fails instead of overwriting newer data. Every change to accounts goes through `commitVault()` in `src/vault/repository.js`, which adds the previous versions to the account history in that transaction. In-memory state is updated only after the transaction completes.
+Every mutation works on a copy and runs under one exclusive Web Lock (`securepass-vault`, in `src/operationQueue.js`) that also serializes work across extension contexts. The commit in `src/utils/storage.js` runs in a single IndexedDB transaction that writes the new record together with the account history and, for a large change, the point that undoes it. It compares the stored revision with the one the caller read, so a stale writer fails instead of overwriting newer data. Every change to accounts goes through `commitVault()` in `src/vault/repository.js`, which adds the previous versions to the account history in that transaction. In-memory state is updated only after the transaction completes.
 
-`src/cryptoVault.js` is the application service on top of this (create, unlock, credential CRUD, rotation, import). `src/vault/` holds crypto, session, repository, account history, checkpoints, backup and recovery services.
+`src/cryptoVault.js` is the application service on top of this (create, unlock, credential CRUD, rotation, import). `src/vault/` holds crypto, session, repository, account history, last large change, backup and recovery services.
 
 ## Account history
 
@@ -63,16 +63,17 @@ The account history keeps the earlier versions of changed and deleted accounts. 
 
 - **Contents.** An ordered list of `{ id, at, entry }`, encrypted as one AES-256-GCM block with the data key, with the vault ID and key epoch as authenticated data (`src/vault/historyRecord.js`).
 - **Limits** (`src/vault/accountHistory.js`). 5 versions per account and 8 MiB in total. Over the size limit, older versions leave first and the last version of a deleted account leaves last.
-- **Writing.** `commitVault()` compares the accounts before and after a change. If the record cannot be opened, the change is saved and the history is left alone. If storage is full, it retries without the new versions, then without history and checkpoints. Each case returns a `historyWarning` that the interface shows until dismissed.
+- **Writing.** `commitVault()` compares the accounts before and after a change. If the record cannot be opened, the change is saved and the history is left alone. If storage is full, an ordinary change gives up the new versions first and then the point of the last large change, a large change gives up its new point first, and both delete everything kept only when the vault cannot be saved otherwise. Each case returns a `historyWarning` that the interface shows until dismissed.
 - **Reading and restoring.** `HISTORY_LIST` and `HISTORY_VERSIONS` answer with names, dates and changed field names only. `HISTORY_RESTORE` takes the reviewed vault revision, changes or brings back one account, and refuses to make a second account with the same website and username unless confirmed. These routes are in no allowlist, so only the management context reaches them.
-- **Clearing.** "Clear history" deletes the record and the checkpoints without opening the record. Erasing local data deletes the database.
+- **Clearing.** "Clear history" deletes the record and the point of the last large change without opening either; one account can also be removed from the record. Erasing local data deletes the database.
 
-## Backups, checkpoints and recovery
+## Last large change, backups and recovery
 
-- **Checkpoints.** IndexedDB keeps the last three previous local states (`CHECKPOINT_LIMIT`), shown under "Whole vault (advanced)" and loaded when that section is opened. The UI can compare a checkpoint with the live vault, restore one entry, or restore the whole vault. The replaced state becomes a checkpoint. Restoring a whole checkpoint over the current vault asks for identity again if the last check is more than five minutes old. Checkpoints encrypted with an older key must be migrated with that password or removed before the master password can change.
+- **Last large change** (`src/vault/lastChange.js`). Before an import that changes something, or a clear of a vault with entries, the previous vault record is stored, encrypted with the same data key, under its own key in the IndexedDB store (`lastLargeChange`), in the same transaction as the change. Its metadata, sealed with it, lists the accounts before and a digest of each account after, so that undoing keeps in the account history only what was created or changed later. An undo that cannot keep those is refused and changes nothing. It requires a master password or biometric check from the last five minutes. The point is replaced by the next large change and expires after 30 days; an expired one is deleted the next time the vault is opened.
+- **Old checkpoints.** Versions before 0.5.0 kept the last three vault states. They are deleted, without being copied anywhere, the first time the current vault opens, and the popup says so once (`src/vault/housekeeping.js`).
 - **Encrypted backups.** Export produces a file encrypted with a separate backup password (at least 12 characters, PBKDF2 600,000 iterations, AES-GCM). Import is two steps. A preview decrypts the file and plans the merge (new, identical and conflicting entries, and accounts that keep-both would list with two passwords; policies keep-both, skip or replace) and returns a token bound to the source digest, the destination revision, the session generation and a five-minute expiry. Commit revalidates all of these. A backup can also create a new local vault when none exists.
 - **Files.** The encrypted backup is the only file SecurePass exports or imports. A recovery file from an earlier version is recognised by name and refused without changing anything.
-- **Interrupted operations.** A restore leaves a marker and is finished when the service worker next starts. An interrupted erasure is not resumed: the popup asks the user to repeat it.
+- **Interrupted operations.** Creating a vault from a backup leaves a marker and is finished when the service worker next starts. An interrupted erasure is not resumed: the popup asks the user to repeat it.
 - **Erasure.** Device erasure deletes local data only. A forced erase can remove records that can no longer be decrypted, without granting access to their contents.
 
 ## Autofill and saving logins
@@ -125,7 +126,7 @@ The only request in the extension's code is the breach lookup in `src/hibp.js`. 
 | `src/strength/` | Strength estimate, its worker, and the master password rules |
 | `vendor/zxcvbn/` | Generated third-party matcher and word lists |
 | `src/cryptoVault.js` | Vault application service |
-| `src/vault/` | Crypto envelopes, format check, session, repository, account history, checkpoints, backup, recovery |
+| `src/vault/` | Crypto envelopes, format check, session, repository, account history, last large change, backup, recovery |
 | `src/historyWarnings.js` | Texts for a change saved without its previous version |
 | `src/utils/storage.js` | IndexedDB and `chrome.storage` access, transactional commit |
 | `src/autofill/` | Fill requests, save candidates, origin and document binding |
@@ -144,9 +145,9 @@ The only request in the extension's code is the breach lookup in `src/hibp.js`. 
 
 ## Design decisions
 
-- **Separate data key.** The password-derived key only wraps a random data key, so biometric unlock can wrap the same key without storing the password. Changing the master password deliberately generates a new data key and re-encrypts the vault, its checkpoints and the history, instead of only re-wrapping the old key.
+- **Separate data key.** The password-derived key only wraps a random data key, so biometric unlock can wrap the same key without storing the password. Changing the master password deliberately generates a new data key and re-encrypts the vault, the history and the point of the last large change, instead of only re-wrapping the old key.
 - **Explicit origin-bound fill.** Credentials are never pushed to pages automatically. The user chooses one account for the exact origin, and only that credential crosses to the page.
 - **Local only.** IndexedDB holds the single source of truth. Moving data between computers is an explicit export and import.
-- **Two kinds of history.** Checkpoints are whole earlier states; the account history keeps versions per account, so a deletion is not lost after later changes to other accounts.
+- **Two kinds of history.** The account history keeps versions per account, so a deletion is not lost after later changes to other accounts. The last large change is one whole earlier state, for the two operations that touch many accounts at once.
 - **Fail closed.** Unknown formats and tampered data are refused. Nothing is truncated or merged silently.
 - **Capabilities over trust.** Each extension context has an allowlist, and the sensitive ones (authentication, selector) run on non-web-accessible or minimal extension pages.

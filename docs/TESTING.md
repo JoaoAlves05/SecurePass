@@ -10,7 +10,7 @@ node --test tests/vault.test.js   # a single file
 
 Each test calls `installChrome()` from `tests/helpers/chrome.js` before importing modules from `src/`. The helper installs Web Crypto, `fake-indexeddb` and a simulated `chrome.*` API (storage areas, alarms, runtime). It also provides a monotonic clock and `failWhen(predicate)` for storage fault injection. Call `resetStorage()` in `beforeEach`.
 
-The tests cover crypto round trips and rejection of tampered data, reading the frozen vaults and backups in `tests/fixtures/compat/`, refusal of other vault formats, concurrent writes and stale writers, lock revocation, backup/restore and checkpoints, the account history on every path that changes accounts (and its failure cases), WebAuthn assertion verification, message authorization per caller context, the strength estimate, the master password rules and the warning, a slow or failing estimator, and that the strength code cannot log, store or send what it reads.
+The tests cover crypto round trips and rejection of tampered data, reading the frozen vaults and backups in `tests/fixtures/compat/`, refusal of other vault formats, concurrent writes and stale writers, lock revocation, backup and import, undoing the last large change, the account history on every path that changes accounts (and its failure cases), WebAuthn assertion verification, message authorization per caller context, the strength estimate, the master password rules and the warning, a slow or failing estimator, and that the strength code cannot log, store or send what it reads.
 
 ## Browser scenarios
 

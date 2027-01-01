@@ -4,7 +4,7 @@ A Chrome extension (Manifest V3) that generates passwords, stores credentials in
 
 ![SecurePass in dark mode: settings navigation and security controls in a management tab](docs/screenshots/settings-management-dark.png)
 
-> **Status:** version 0.4.0, a personal project. It has automated tests but no independent security audit, so don't use it for data you can't lose. See [SECURITY.md](SECURITY.md) for the threat model and limits.
+> **Status:** version 0.5.0, a personal project. It has automated tests but no independent security audit, so don't use it for data you can't lose. See [SECURITY.md](SECURITY.md) for the threat model and limits.
 
 ## Features
 
@@ -14,19 +14,30 @@ A Chrome extension (Manifest V3) that generates passwords, stores credentials in
 - **Master password rules.** At least 16 characters, with no required character types. A password found whole in a list of leaked passwords is refused. So is one made only of the name SecurePass, once or repeated, with nothing but digits, spaces and symbols around and inside it, even with "my" or "the" written directly before the name, or with `$` or `5` for s, `3` for e and `@` or `4` for a. A Weak or Fair one gets a warning, and you decide.
 - **Assisted autofill.** A key button next to login fields opens an account picker, restricted to the exact origin. Nothing is submitted automatically.
 - **Save suggestions.** Detects a submitted login and asks before saving or updating it.
-- **History.** Earlier versions of changed and deleted accounts are kept, encrypted, on your device. Restore one account without touching the others. See [History](#history).
-- **Encrypted backups and checkpoints.** Export a password-protected backup, preview an import and see how many accounts it would duplicate. The last three states of the whole vault are kept as checkpoints that you can restore.
+- **History.** Earlier versions of changed and deleted accounts are kept, encrypted, on your device. Restore one account without touching the others, or undo the last import or clear. See [History](#history).
+- **Encrypted backups.** Export a password-protected backup, preview an import and see how many accounts it would duplicate.
 - **Auto-lock.** On inactivity, on OS lock or when the last browser window closes.
 - **Optional WebAuthn/PRF unlock.** Uses a compatible authenticator instead of typing the master password.
 
 ## History
 
-Open **Settings → Backups & recovery**. History lists every account you deleted or changed, with its website, username, what changed and when. **Restore** brings back one account and leaves the others as they are; it warns you first if another account already has the same website and username.
+Open **Settings → Backups & recovery**. History has two groups:
+
+- **Deleted accounts**, each with a **Restore** button.
+- **Changed accounts**. Open one to see its current version and the earlier ones, with what changed and until when each was used. **Use this version** brings one back and leaves the other accounts as they are.
+
+Old passwords and notes stay hidden until you press the show or copy button.
 
 - The previous version is kept whenever an account is edited or deleted: from the popup, when saving from a website, by an import that replaces entries, by **Clear vault entries** and by restoring.
 - Up to 5 earlier versions of each account, and 8 MiB in total. When full, old versions of existing accounts are dropped first and the last version of a deleted account goes last.
-- History keeps old and deleted passwords until they are dropped or you press **Clear history**, which also deletes the checkpoints. **Delete local SecurePass data** removes everything.
+- History keeps old and deleted passwords until they are dropped. **Remove this account from History** deletes one account's versions; **Clear history** deletes all of it. **Delete local SecurePass data** removes everything.
 - It stays on this device. Encrypted backups do not include it.
+
+### Last large change
+
+Before importing a backup that changes something, or before **Clear vault entries**, SecurePass keeps an encrypted copy of the vault. **Undo** brings the vault back to how it was. Accounts you created or changed after the operation are kept in History, and the confirmation says how many.
+
+Only one copy is kept: the next large change replaces it. It lasts 30 days. Ordinary edits do not use it. Undo asks for the master password or biometrics if you last confirmed your identity more than five minutes ago.
 
 ## Password strength
 
