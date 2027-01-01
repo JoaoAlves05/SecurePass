@@ -210,6 +210,21 @@ try {
   assert.equal(await popup.locator('#historyList .history-item').count(), 50);
   await popup.locator('#historyMore').click();
   assert.ok(await popup.locator('#historyList .history-item').count() > 55);
+  // Earlier versions open at the top, and going back leaves the list where it was.
+  const scrollTop = () => popup.locator('.settings-scroll-container').evaluate(element => element.scrollTop);
+  const focused = () => popup.evaluate(() => [document.activeElement.id, document.activeElement.textContent]);
+  const earlier = row('travel.example').getByRole('button', { name: /^Earlier versions/ });
+  await earlier.scrollIntoViewIfNeeded();
+  const position = await scrollTop();
+  assert.ok(position > 1000, 'The account is far down the list.');
+  await earlier.click();
+  await popup.locator('#historyAccount').waitFor({ state: 'visible' });
+  await idle();
+  assert.equal(await scrollTop(), 0);
+  assert.equal((await focused())[0], 'historyAccountTitle');
+  await popup.locator('#historyBack').click();
+  assert.equal(await scrollTop(), position);
+  assert.match((await focused())[1], /earlier/);
   await popup.locator('#historySearch').fill('MANY07');
   assert.equal(await popup.locator('#historyList .history-item').count(), 1);
   await popup.locator('#historySearch').fill('nothing like this');

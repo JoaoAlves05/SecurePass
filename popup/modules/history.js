@@ -16,6 +16,7 @@ let sequence = 0;
 let rows = [];
 let limit = PAGE;
 let account = null;
+let listPosition = 0;
 let scheduled = 0;
 
 function when(value) {
@@ -27,6 +28,7 @@ function when(value) {
   const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric' }).format(date);
   return `${day} ${time}`;
 }
+const scroller = () => document.querySelector('.settings-scroll-container');
 const title = item => `${item.site} · ${item.username || 'No username'}`;
 const sentence = text => text.charAt(0).toUpperCase() + text.slice(1);
 const changed = fields => fields.length ? `${sentence(fields.map(field => NAMES[field]).join(', '))} changed` : 'Changed';
@@ -67,6 +69,15 @@ function closeAccount() {
   $('historyAccount').hidden = true;
   $('historyVersions').replaceChildren();
   $('historyAccountTitle').textContent = $('historyAccountState').textContent = '';
+}
+
+// The list comes back as it was left, with the focus on the account that was open.
+function backToList() {
+  const accountId = account;
+  closeAccount();
+  scroller().scrollTop = listPosition;
+  const opener = accountId && $('historyList').querySelector(`[data-history-action="versions"][data-account-id="${CSS.escape(accountId)}"]`);
+  (opener || $('historyHeading')).focus({ preventScroll: true });
 }
 
 // Removes every account name from the screen, and makes any answer still on its way stale.
@@ -117,7 +128,9 @@ async function showAccount(accountId, { focus = true } = {}) {
   const request = sequence;
   const detail = await versionsOf(accountId);
   if (request !== sequence) return;
-  if (!detail.versions.length) return closeAccount();
+  if (!detail.versions.length) return account ? backToList() : undefined;
+  // Read before the list is hidden. A refresh of the account already open keeps the first reading.
+  if (!account) listPosition = scroller().scrollTop;
   account = accountId;
   $('backupsSection').dataset.historyAccount = 'true';
   $('historyAccount').hidden = false;
@@ -131,7 +144,10 @@ async function showAccount(accountId, { focus = true } = {}) {
     actions.append(button('Restore this version', 'primary', 'restore', { accountId, versionId: version.versionId }, `Restore the version of ${when(version.at)}`));
     item.append(actions); list.append(item);
   }
-  if (focus) $('historyAccountTitle').focus({ preventScroll: true });
+  if (focus) {
+    scroller().scrollTop = 0;
+    $('historyAccountTitle').focus({ preventScroll: true });
+  }
 }
 
 async function restore(accountId, versionId) {
@@ -164,7 +180,7 @@ export function attachHistoryListeners() {
     $('historyList').querySelectorAll('[data-history-action="restore"]')[shown]?.focus();
   });
   $('historyUnlock').addEventListener('click', () => runManagement(() => ensureVaultAccessible('Unlock your vault to see History.')));
-  $('historyBack').addEventListener('click', () => { closeAccount(); $('historyHeading').focus({ preventScroll: true }); });
+  $('historyBack').addEventListener('click', backToList);
   for (const id of ['historyList', 'historyVersions']) $(id).addEventListener('click', event => {
     const target = event.target.closest('button[data-history-action]');
     if (!target) return;
