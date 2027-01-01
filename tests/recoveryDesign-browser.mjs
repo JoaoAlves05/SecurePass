@@ -18,8 +18,19 @@ async function send(page, type, data = {}) {
 async function expireAuthentication(page) {
   await page.evaluate(async () => {
     const { vaultSessionV2 } = await chrome.storage.session.get('vaultSessionV2');
-    await chrome.storage.session.set({ vaultSessionV2: { ...vaultSessionV2, authenticatedAt: Date.now() - 5 * 60000 } });
+    // Well past the five minutes: the wall clock of a virtual machine can step back a couple of seconds.
+    await chrome.storage.session.set({ vaultSessionV2: { ...vaultSessionV2, authenticatedAt: Date.now() - 6 * 60000 } });
   });
+}
+// An unlock that just happened, moved a little into the past so a clock stepping back cannot put it in the future.
+async function settleAuthentication(page) {
+  const age = await page.evaluate(async () => {
+    const { vaultSessionV2 } = await chrome.storage.session.get('vaultSessionV2');
+    const age = Date.now() - vaultSessionV2.authenticatedAt;
+    await chrome.storage.session.set({ vaultSessionV2: { ...vaultSessionV2, authenticatedAt: Date.now() - 10000 } });
+    return age;
+  });
+  assert.ok(Math.abs(age) < 60000, `the unlock recorded when it happened (${age} ms ago)`);
 }
 async function idle(page) {
   await page.waitForFunction(() => !document.querySelector('#managementActivity').textContent && !document.querySelector('#operationDialog').open);
@@ -88,6 +99,7 @@ try {
     await page.locator('#unlockSetupForm [type="submit"]').click();
     await page.locator('#lastChangeUndo').waitFor({ state: 'visible' });
     await idle(page);
+    await settleAuthentication(page);
     await page.locator('#lastChangeUndo').click();
     await page.locator('#operationDialog').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#operationDialog input').count(), 0, 'A recent unlock needs no second check');
