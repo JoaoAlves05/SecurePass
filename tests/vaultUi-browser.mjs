@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { SCREENSHOT_ROOT } from './helpers/screenshots.js';
+const captures = join(SCREENSHOT_ROOT, 'vault-ui');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-vault-ui-`);
 const PASS = 'Fictional vault interface master 123!';
@@ -12,6 +15,7 @@ async function send(page, type, data = {}) {
   assert.equal(result.ok, true, `${type}: ${result.error}`); return result;
 }
 try {
+  await mkdir(captures, { recursive: true });
   context = await chromium.launchPersistentContext(profile, { channel: 'chromium', headless: true, args: [`--disable-extensions-except=${root}`, `--load-extension=${root}`, '--no-sandbox'] });
   let [worker] = context.serviceWorkers(); if (!worker) worker = await context.waitForEvent('serviceworker');
   const page = await context.newPage(); const errors = [];
@@ -90,6 +94,7 @@ try {
   await page.locator('#vaultUnlocked').waitFor({ state: 'visible' });
   await page.setViewportSize({ width: widths[1], height: 600 });
   await aligned('unlocked again');
+  await page.screenshot({ path: `${captures}/tab-indicator.png`, animations: 'disabled' });
 
   await page.locator('#tab-tester').click();
   const input = page.locator('#passwordInput');
