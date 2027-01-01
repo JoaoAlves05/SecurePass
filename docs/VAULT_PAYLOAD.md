@@ -22,11 +22,13 @@ Exceeding a limit aborts before anything is written. Nothing is truncated or dis
 
 Deleting an entry leaves a tombstone `{ id, revision }` naming the revision that deleted it. An ID cannot be both live and deleted, and an ordinary change cannot reuse a deleted ID.
 
-An explicit restore (checkpoint, saved version, recovery file or reviewed backup import) may bring the entry back. It removes the tombstone and adds `{ id, deletedIn, restoredIn }` to `provenance`. A later deletion leaves a new tombstone and keeps that record.
+An explicit restore (History, checkpoint or reviewed backup import) may bring the entry back. It removes the tombstone and adds `{ id, deletedIn, restoredIn }` to `provenance`. A later deletion leaves a new tombstone and keeps that record.
 
 `provenance` may also hold `{ id, originalId, revisions }` records of conflict copies made by earlier versions. They are validated and preserved; this version creates none.
 
-## History across operations
+## Deletion history across operations
+
+This is the history inside the payload. The account history that the History screen shows is a separate local record, described in [ARCHITECTURE.md](../ARCHITECTURE.md#account-history); it is not part of the payload or of backups.
 
 - Changing the master password keeps the history of the current state and of every checkpoint.
 - Unlocking an older checkpoint keeps its history when re-encrypting it.

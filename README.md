@@ -4,7 +4,7 @@ A Chrome extension (Manifest V3) that generates passwords, stores credentials in
 
 ![SecurePass in dark mode: settings navigation and security controls in a management tab](docs/screenshots/settings-management-dark.png)
 
-> **Status:** version 0.3.0, a personal project. It has automated tests but no independent security audit, so don't use it for data you can't lose. See [SECURITY.md](SECURITY.md) for the threat model and limits.
+> **Status:** version 0.4.0, a personal project. It has automated tests but no independent security audit, so don't use it for data you can't lose. See [SECURITY.md](SECURITY.md) for the threat model and limits.
 
 ## Features
 
@@ -14,9 +14,19 @@ A Chrome extension (Manifest V3) that generates passwords, stores credentials in
 - **Master password rules.** At least 16 characters, with no required character types. A password found whole in a list of leaked passwords is refused. So is one made only of the name SecurePass, once or repeated, with nothing but digits, spaces and symbols around and inside it, even with "my" or "the" written directly before the name, or with `$` or `5` for s, `3` for e and `@` or `4` for a. A Weak or Fair one gets a warning, and you decide.
 - **Assisted autofill.** A key button next to login fields opens an account picker, restricted to the exact origin. Nothing is submitted automatically.
 - **Save suggestions.** Detects a submitted login and asks before saving or updating it.
-- **Encrypted backups and checkpoints.** Export a password-protected backup, preview an import and see how many accounts it would duplicate. The last three local states are kept as checkpoints that you can restore.
+- **History.** Earlier versions of changed and deleted accounts are kept, encrypted, on your device. Restore one account without touching the others. See [History](#history).
+- **Encrypted backups and checkpoints.** Export a password-protected backup, preview an import and see how many accounts it would duplicate. The last three states of the whole vault are kept as checkpoints that you can restore.
 - **Auto-lock.** On inactivity, on OS lock or when the last browser window closes.
 - **Optional WebAuthn/PRF unlock.** Uses a compatible authenticator instead of typing the master password.
+
+## History
+
+Open **Settings → Backups & recovery**. History lists every account you deleted or changed, with its website, username, what changed and when. **Restore** brings back one account and leaves the others as they are; it warns you first if another account already has the same website and username.
+
+- The previous version is kept whenever an account is edited or deleted: from the popup, when saving from a website, by an import that replaces entries, by **Clear vault entries** and by restoring.
+- Up to 5 earlier versions of each account, and 8 MiB in total. When full, old versions of existing accounts are dropped first and the last version of a deleted account goes last.
+- History keeps old and deleted passwords until they are dropped or you press **Clear history**, which also deletes the checkpoints. **Delete local SecurePass data** removes everything.
+- It stays on this device. Encrypted backups do not include it.
 
 ## Password strength
 
@@ -37,7 +47,7 @@ It is an estimate from a model of common patterns, in English and Portuguese, an
 
 ## Local only
 
-The vault leaves your computer only in files you export yourself: encrypted backups, and encrypted copies of saved versions. The extension makes one kind of network request, the Have I Been Pwned lookup, and only when you press the button that asks for it.
+The vault leaves your computer only in files you export yourself: encrypted backups. The extension makes one kind of network request, the Have I Been Pwned lookup, and only when you press the button that asks for it.
 
 To move to another computer, export an encrypted backup, copy the file, and import it there. Nothing stays in step afterwards: each installation has its own vault.
 
@@ -48,6 +58,13 @@ Requires Chrome 122 or later. No build is needed.
 1. Clone the repository: `git clone https://github.com/JoaoAlves05/SecurePass.git`
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Choose **Load unpacked** and select the folder that contains `manifest.json`.
+
+## Upgrading from 0.3.0
+
+Export an encrypted backup first. The vault and backup formats are unchanged, and History starts empty.
+
+- Saved versions can no longer be exported, and recovery files exported by 0.3.0 can no longer be imported. To keep what such a file holds, restore it with 0.3.0 and export an encrypted backup before upgrading.
+- Going back to 0.3.0 leaves History unused: changes made there are not recorded, and changing the master password there leaves History unreadable until you clear it.
 
 ## Upgrading from 0.2.0
 

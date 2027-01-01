@@ -17,7 +17,7 @@ It does **not** protect an already unlocked browser from a compromised operating
 - The vault record binds its identity, key epoch, revision and parents as authenticated data, so tampering or moving a ciphertext is detected. Only vault format 2 is opened. A record in any other format, including one written by a newer version, is not opened, repaired or overwritten.
 - Five wrong unlock attempts pause unlocking for 30 seconds.
 - While unlocked, the data key is held in restricted `chrome.storage.session`, which is cleared when the browser restarts. The vault locks on the auto-lock deadline (15 minutes by default), when the operating system locks, when the last browser window closes, or on request. Locking revokes the session before any asynchronous work finishes.
-- Changing the master password generates a new data key and re-encrypts the retained local checkpoints in one transaction. It also deletes the local biometric setup.
+- Changing the master password generates a new data key and re-encrypts the retained local checkpoints and History in one transaction. If either cannot be read, or there is no room, the password does not change. It also deletes the local biometric setup.
 
 **Network**
 - The vault leaves the device only in files you export. The extension's code makes one kind of request, the breach lookup described below.
@@ -37,11 +37,16 @@ It does **not** protect an already unlocked browser from a compromised operating
 - The Have I Been Pwned lookup runs only when requested. It sends the first five characters of the SHA-1 hash and asks for padded responses. A password absent from the results is not thereby strong or safe.
 - Copied passwords are cleared after a timeout (30 seconds by default) only if the clipboard still holds the copied value. This is best effort and the timing is not exact.
 
+**History**
+- The previous version of every edited or deleted account is kept in one record, encrypted with AES-256-GCM under the vault's data key and bound to the vault ID and key epoch. It holds old and deleted passwords and notes, up to 5 versions of an account and 8 MiB in total.
+- It is written in the same transaction as the change. A change is never refused because of it: if the previous version cannot be kept, the change is saved and you are told. In the extreme case of a full disk, History and the checkpoints are deleted to make room, and you are told that too.
+- The list of History holds websites, usernames, names of changed fields and dates, never passwords or notes. Only the popup and management page can read it or restore from it; content scripts, the confirmation window and the account selector cannot.
+- **Clear history** asks for the master password and deletes History and the checkpoints, including a History that cannot be read. History is not part of backups.
+
 **Backups, checkpoints and recovery**
 - The last three local states are kept as checkpoints, encrypted like the vault; their contents are shown only while unlocked. Older ones are discarded.
 - Encrypted backups use their own password (at least 12 characters). Import is previewed first; the preview is bound to the file, the destination revision and the session, expires after five minutes, and contains no passwords or notes.
 - A restore keeps the replaced state as a checkpoint.
-- Exported saved versions are encrypted with the master password they had when saved.
 - There is no server-side recovery. If you lose the master password (and any configured authenticator), the vault cannot be opened. A backup needs its own password.
 
 ## Known limitations
@@ -67,10 +72,10 @@ It does **not** protect an already unlocked browser from a compromised operating
 
 **No synchronization**
 - There is no sync. Two computers hold two separate vaults, and a change on one reaches the other only through an export and an import.
-- Importing an old backup or restoring an old version can bring back accounts you deleted afterwards. On import, a deleted account with no current entry for the same site and username is added back under every policy, and the preview counts it as new.
+- Importing an old backup or restoring a checkpoint can bring back accounts you deleted afterwards. On import, a deleted account with no current entry for the same site and username is added back under every policy, and the preview counts it as new.
 
 **Copies that outlive a password change**
-- Exported backups and saved versions keep the password they were made with. Changing the master password cannot re-encrypt or revoke them.
+- Exported backups, and recovery files exported by earlier versions, keep the password they were made with. Changing the master password cannot re-encrypt or revoke them.
 - Checkpoints that cannot be decrypted with the current key must be unlocked with their old password, or removed, before the master password can change.
 
 **Files and clipboard**
@@ -78,13 +83,15 @@ It does **not** protect an already unlocked browser from a compromised operating
 - A copied password is on the system clipboard. Clipboard history or cloud clipboard features of the operating system may keep or send a copy that SecurePass cannot clear.
 
 **Deleting data**
-- Device erasure and Clear Vault act on this installation. They do not delete exported files. Clear Vault removes the current entries, but checkpoints keep older contents until they are replaced or removed.
+- Device erasure and Clear Vault act on this installation. They do not delete exported files. Clear Vault removes the current entries, but History and the checkpoints keep them until you use Clear history or delete local data.
 - Logical deletion cannot guarantee physical erasure from browser or operating-system backups or storage media.
+- Deleting one account does not delete it from History. There is no way to remove a single account from History; Clear history removes all of it.
+- Someone who can use your unlocked extension pages can restore old versions without the master password.
 - An interrupted restore is finished the next time the extension starts. An interrupted erasure stays pending until you repeat it.
 
 ## Upgrading
 
-Make an encrypted backup before upgrading. Versions before 0.3.0 could also open unversioned and version 3 vaults; 0.3.0 refuses them and leaves them as stored. It neither reads nor deletes encrypted copies that an earlier version put in Chrome Sync.
+Make an encrypted backup before upgrading. Version 0.4.0 no longer exports saved versions or imports recovery files. 0.3.0 ignores History, and a master password change made there leaves it unreadable until it is cleared. Versions before 0.3.0 could also open unversioned and version 3 vaults; 0.3.0 refuses them and leaves them as stored. It neither reads nor deletes encrypted copies that an earlier version put in Chrome Sync.
 
 ## Reporting issues
 

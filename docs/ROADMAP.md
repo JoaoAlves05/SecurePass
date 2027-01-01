@@ -10,7 +10,6 @@ What is left to do. SecurePass is a local extension; moving a vault between comp
 
 ## Missing test scenarios
 
-- A failure injected into every phase of a master password change.
 - A worker restart at every persistence boundary.
 - All size limits exercised together, and a full disk.
 - Lock or auto-lock during every password, export and biometric operation.
