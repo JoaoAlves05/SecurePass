@@ -7,6 +7,8 @@ import { formatProblem } from './vault/format.js';
 import { withVaultOperation as operation } from './vault/queue.js';
 import { loadRecord, commitRecord, commitVault, assertCurrent } from './vault/repository.js';
 import * as session from './vault/session.js';
+import { summarize, versionsOf, changedFields, wouldDuplicate, HISTORY_LIMIT_BYTES } from './vault/accountHistory.js';
+import { HISTORY_UNREADABLE } from './historyWarnings.js';
 import { issueMasterAuthorization, consumeMasterAuthorization } from './vault/masterAuthorization.js';
 
 
@@ -130,6 +132,62 @@ export function clearVaultEntries(passphrase, expectedRevision, report) {
 
 export function overwriteVaultEntries(entries) {
   return operation(epoch => mutate(() => validateImportData({ entries }).entries, epoch));
+}
+
+// A history this close to its limit has had its oldest versions removed.
+const FULL_HISTORY_BYTES = HISTORY_LIMIT_BYTES - 64 * 1024;
+
+// Opens the history of the unlocked vault and answers from it. Anything wrong with the stored
+// history is one fixed state, because parse errors can quote what was being parsed.
+async function fromHistory(read) {
+  const state = await requireVault();
+  const stored = await readHistoryRecord();
+  try {
+    const items = stored ? await openHistory(stored, state.record, state.bytes) : [];
+    return read(state, items, stored?.data.byteLength || 0);
+  } catch { return { unreadable: true }; }
+}
+
+// Neither of these answers carries a password or notes.
+export function historyList() {
+  return operation(async epoch => {
+    const answer = await fromHistory((state, items, size) => ({
+      rows: summarize(items, state.entries), revision: state.record.revision,
+      ...(size >= FULL_HISTORY_BYTES && items.length ? { startsAt: items[0].at } : {})
+    }));
+    session.assertGeneration(epoch);
+    return answer;
+  });
+}
+
+export function historyVersions(accountId) {
+  return operation(async epoch => {
+    const answer = await fromHistory((state, items) => {
+      const versions = versionsOf(items, state.entries, accountId);
+      const current = state.entries.find(entry => entry.id === accountId);
+      const named = current || versions[0];
+      return { site: named?.site || '', username: named?.username || '', deleted: !current, versions, revision: state.record.revision };
+    });
+    session.assertGeneration(epoch);
+    return answer;
+  });
+}
+
+// Changes one account to what it was, or brings it back. No other account is touched.
+export function restoreAccountVersion(accountId, versionId, expectedRevision, { allowDuplicate = false, report } = {}) {
+  return operation(async epoch => {
+    const found = await fromHistory((state, items) => ({ state, version: items.find(item => item.id === versionId && item.entry.id === accountId)?.entry }));
+    if (found.unreadable) throw new Error(HISTORY_UNREADABLE);
+    const { state, version } = found;
+    if (state.record.revision !== expectedRevision) throw new Error('Vault changed. Review History again.');
+    if (!version) throw new Error('This version is no longer in History.');
+    const live = state.entries.find(entry => entry.id === accountId);
+    if (live && !changedFields(version, live).length) return { unchanged: true };
+    if (!allowDuplicate && wouldDuplicate(state.entries, accountId, version)) return { duplicate: true };
+    const restored = { ...version, updatedAt: new Date().toISOString() };
+    await mutate(entries => live ? entries.map(entry => entry.id === accountId ? restored : entry) : [...entries, restored], epoch, { report, allowRestore: true });
+    return { restored: true };
+  });
 }
 
 export async function listCredentials() {

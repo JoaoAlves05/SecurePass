@@ -1,3 +1,4 @@
+export const HISTORY_UNREADABLE = 'History can’t be read. Use Clear history to start again.';
 // What a person is told when a change was saved without its earlier version.
 const WARNINGS = {
   'not-recorded': 'Your change was saved, but the previous version could not be kept in History: there is not enough storage space.',

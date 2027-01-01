@@ -183,7 +183,7 @@ async function recoverEntry(current, entry) {
           layout: 'checkpoint', title: entry.change === 'missing' ? 'Recover deleted entry' : 'Restore saved entry',
           description: 'Only this entry changes. Other entries stay the same.',
           details: [{ label: 'Website', value: entry.site }, { label: 'Account', value: entry.username || 'No username' }, ...(entry.change === 'changed' ? [{ label: 'Restore', value: changedFields(entry) }] : [])],
-          notice: { text: 'Current contents saved in a checkpoint.' },
+          notice: { text: 'Current contents are saved in a checkpoint, and a replaced version stays in History.' },
           confirmLabel: entry.change === 'missing' ? 'Recover entry' : 'Restore saved details', busyLabel: 'Recovering…',
           submit: () => submitRecovery(current, 'entry', entry.id)
         });
@@ -223,7 +223,7 @@ async function restoreWhole(current) {
             layout: 'checkpoint', title: 'Restore whole vault',
             description: 'Replace all entries. Your master password and biometrics stay the same.',
             details: [{ label: 'Restore', value: entryCount(preview.count) }, { label: 'To remove', value: entryCount(preview.newer), danger: preview.newer > 0 }],
-            notice: { text: 'Current contents kept in a checkpoint.' },
+            notice: { text: 'Current contents are kept in a checkpoint, and replaced accounts in History.' },
             confirmLabel: 'Restore vault', busyLabel: 'Restoring…', danger: true,
             submit: () => submitRecovery(current, 'vault')
           });

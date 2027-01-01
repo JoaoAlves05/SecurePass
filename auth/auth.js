@@ -51,7 +51,7 @@ function addLogin() {
 function saveTargetChanged() {
   const create = $('saveTarget').value === 'new';
   $('save').textContent = create ? 'Save login' : 'Update password';
-  $('saveActionHelp').textContent = create ? 'Save this as a separate login in your vault. The captured password stays hidden.' : 'Replace this login’s password and keep its notes. A checkpoint preserves the previous vault contents.';
+  $('saveActionHelp').textContent = create ? 'Save this as a separate login in your vault. The captured password stays hidden.' : 'Replace this login’s password and keep its notes. The previous version stays in History.';
   $('save').disabled = !$('saveTarget').value;
 }
 async function refresh() {

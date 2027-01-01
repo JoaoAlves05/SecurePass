@@ -4,6 +4,7 @@ import { mkdtemp, rm, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { screenshotPath } from './helpers/screenshots.js';
+import { openWholeVault } from './helpers/wholeVault.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-backup-dialogs-`);
@@ -46,6 +47,7 @@ try {
   await send(page, 'STORE_CREDENTIAL', { entry: { id: 'first', site: 'https://example.com', username: 'fictional', password: 'Disposable first secret' } });
   await send(page, 'STORE_CREDENTIAL', { entry: { id: 'second', site: 'https://example.org', password: 'Disposable second secret' } });
   await page.reload(); await page.locator('#openSettings').click(); await page.locator('[data-settings-section="backupsSection"]').click();
+  await openWholeVault(page);
   await page.waitForFunction(() => document.querySelectorAll('[data-snapshot-action="review"]').length >= 2);
   const revision = (await send(page, 'VAULT_STATUS')).status.revision;
 

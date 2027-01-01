@@ -5,6 +5,7 @@ import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { screenshotPath } from './helpers/screenshots.js';
+import { openWholeVault } from './helpers/wholeVault.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-e2e-`);
@@ -163,6 +164,8 @@ try {
   assert.equal(await popup.locator('#biometricSetupBtn button').count(), 0, 'Biometric disclosure does not nest interactive controls.');
   assert.equal(await popup.locator('#disableBiometric').isVisible(), false, 'Revoke action is hidden until biometric unlock is enabled.');
   assert.equal(await popup.locator('#biometricRevokeHelp').isVisible(), false, 'Revoke explanation is hidden until biometric unlock is enabled.');
+  await settingsSection(popup, 'backupsSection');
+  await openWholeVault(popup);
   await popup.waitForFunction(() => document.querySelector('#recoveryStatus').textContent.includes('automatic checkpoint'));
   await send(popup, 'LOCK_VAULT');
   await settingsSection(popup, 'backupsSection');
@@ -190,6 +193,7 @@ try {
   await popup.mouse.move(390, 5);
   await popup.screenshot({ path: screenshotPath('phase1-settings.png') });
   await settingsSection(popup, 'backupsSection');
+  await openWholeVault(popup);
   await popup.locator('#snapshotList').scrollIntoViewIfNeeded();
   await popup.mouse.move(390, 5);
   await popup.screenshot({ path: screenshotPath('phase1-recovery.png') });

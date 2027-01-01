@@ -4,6 +4,7 @@ import { mkdtemp, rm, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { screenshotPath } from './helpers/screenshots.js';
+import { openWholeVault } from './helpers/wholeVault.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-settings-`);
 const PASS = 'Fictional settings master 123!';
@@ -162,6 +163,7 @@ try {
   const selected = (await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots.find(item => item.count > 0 && (item.missing || item.changed || item.newer));
   assert.ok(selected, 'A checkpoint with different contents is available.');
   await section(page, 'backupsSection');
+  await openWholeVault(page);
   await page.locator(`[data-snapshot-id="${selected.id}"][data-snapshot-action="review"]`).click(); await page.locator('#checkpointReviewFullRestore').click(); await title(page, 'Restore whole vault');
   assert.equal(await page.locator('#operationFields input[type="password"]').count(), 0);
   assert.match(await page.locator('#operationDescription').textContent(), /master password.*stay the same/);

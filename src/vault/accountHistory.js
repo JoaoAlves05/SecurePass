@@ -44,6 +44,21 @@ export function appendVersions(items, added, live, { maxBytes = HISTORY_LIMIT_BY
   return kept.filter(item => !dropped.has(item));
 }
 
+const identity = entry => JSON.stringify([entry.site, entry.username || '']);
+// Which accounts have each website and username.
+function identities(entries) {
+  const owners = new Map();
+  for (const entry of entries) owners.set(identity(entry), [...owners.get(identity(entry)) || [], entry.id]);
+  return owners;
+}
+// Whether restoring `version` would give this account a website and username another one already has.
+function duplicates(owners, accountId, version, current) {
+  if (current && identity(current) === identity(version)) return false;
+  return Boolean(owners.get(identity(version))?.some(id => id !== accountId));
+}
+export const wouldDuplicate = (entries, accountId, version) =>
+  duplicates(identities(entries), accountId, version, entries.find(entry => entry.id === accountId));
+
 // Newest first. Each version says which fields the change that replaced it had touched.
 function accountVersions(items, current) {
   const versions = [];
@@ -70,7 +85,7 @@ function byAccount(items) {
 // One row per account. Never carries passwords or notes.
 export function summarize(items, entries) {
   const live = new Map(entries.map(entry => [entry.id, entry]));
-  const accounts = new Set(entries.map(entry => JSON.stringify([entry.site, entry.username || ''])));
+  const owners = identities(entries);
   const rows = [];
   for (const [accountId, group] of byAccount(items)) {
     const current = live.get(accountId);
@@ -80,13 +95,19 @@ export function summarize(items, entries) {
     rows.push({
       accountId, site, username, deleted: !current, at: versions[0].at, fields: versions[0].fields,
       versions: versions.length, latestVersionId: versions[0].versionId,
-      duplicate: !current && accounts.has(JSON.stringify([site, username]))
+      duplicate: duplicates(owners, accountId, versions[0].entry, current)
     });
   }
   return rows.sort((a, b) => b.at.localeCompare(a.at) || a.site.localeCompare(b.site) || a.username.localeCompare(b.username));
 }
 
+// `fields` is what the change that replaced a version touched; `differs` is what restoring it would change now.
 export function versionsOf(items, entries, accountId) {
   const group = items.filter(item => item.entry.id === accountId);
-  return accountVersions(group, entries.find(entry => entry.id === accountId)).map(({ versionId, at, fields }) => ({ versionId, at, fields }));
+  const current = entries.find(entry => entry.id === accountId);
+  const owners = identities(entries);
+  return accountVersions(group, current).map(({ versionId, at, fields, entry }) => ({
+    versionId, at, fields, differs: current ? changedFields(entry, current) : [],
+    site: entry.site, username: entry.username || '', duplicate: duplicates(owners, accountId, entry, current)
+  }));
 }

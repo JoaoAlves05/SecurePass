@@ -4,6 +4,7 @@ import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { screenshotPath } from './helpers/screenshots.js';
+import { openWholeVault } from './helpers/wholeVault.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-recovery-ui-`);
@@ -66,6 +67,7 @@ try {
     await page.goto(`${base}${mode === 'tab' ? '?manage=1' : ''}#backupsSection`);
     await page.reload();
     if (mode === 'popup') await page.locator('#openSettings').click();
+    await openWholeVault(page);
     await page.locator(`[data-checkpoint-id="${checkpoint.id}"] [data-snapshot-action="review"]`).click();
     await page.locator('#unlockSetupModal').waitFor({ state: 'visible' });
     await fit(page, '#unlockSetupModal');
@@ -150,6 +152,7 @@ try {
   await send(page, 'LOCK_VAULT');
   await page.setViewportSize({ width: 320, height: 480 }); await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto(`${base}?manage=1#backupsSection`); await page.reload();
+  await openWholeVault(page);
   await page.locator(`[data-checkpoint-id="${checkpoint.id}"] [data-snapshot-action="review"]`).click();
   await page.locator('#unlockWithBiometric').waitFor({ state: 'visible' });
   await fit(page, '#unlockSetupModal');

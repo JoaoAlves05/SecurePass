@@ -172,7 +172,7 @@ export function renderEntries() {
 
     const deleteBtn = createVaultIconButton(ICONS.trash, 'Delete credential', 'danger');
     deleteBtn.addEventListener('click', async () => {
-      const confirmed = window.confirm('Delete this credential from the vault?');
+      const confirmed = window.confirm('Delete this credential? It stays in History, encrypted, until you clear History.');
       if (!confirmed) return;
       await deleteCredential(entry.id);
     });

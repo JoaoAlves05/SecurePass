@@ -74,6 +74,8 @@ async function deleteHistory(selected) {
 }
 
 async function refreshCheckpoints() {
+  // Comparing checkpoints decrypts the whole vault several times: only while the section is open.
+  if (!$('wholeVault').open) return;
   const request = ++sequence;
   try {
     const { snapshots } = await checked('RECOVERY_ARCHIVE_STATUS');
@@ -81,11 +83,22 @@ async function refreshCheckpoints() {
   } catch (error) { if (request === sequence) $('recoveryStatus').textContent = `Could not read local history: ${error.message}`; }
 }
 
+// Also makes any answer still on its way stale.
+function forget() {
+  sequence++;
+  $('snapshotList').replaceChildren();
+  $('clearCheckpointHistory').hidden = true;
+  $('recoveryStatus').textContent = 'Checking saved versions…';
+}
+
 export function attachCheckpointListeners() {
   attachCheckpointReviewListeners();
   document.addEventListener('management-refresh', refreshCheckpoints);
   document.addEventListener('vault-ui-state', refreshCheckpoints);
-  refreshCheckpoints();
+  $('wholeVault').addEventListener('toggle', () => {
+    if ($('wholeVault').open) refreshCheckpoints();
+    else forget();
+  });
   $('clearCheckpointHistory').addEventListener('click', () => runManagement(() => deleteHistory()));
-  document.addEventListener('vault-ui-locked', () => { $('snapshotList').replaceChildren(); $('clearCheckpointHistory').hidden = true; });
+  document.addEventListener('vault-ui-locked', forget);
 }

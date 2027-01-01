@@ -6,6 +6,7 @@ import { requestOperation } from './operationDialog.js';
 import { checked, runManagement } from './management.js';
 import { createWeakGate, requireAccepted } from '../../src/strength/gate.js';
 import { reportHistoryWarning } from './historyWarning.js';
+import { attachHistoryListeners } from './history.js';
 export function downloadJSON(data, name) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
   const anchor = document.createElement('a'); anchor.href = url; anchor.download = name; anchor.click();
@@ -38,7 +39,7 @@ async function importFile(input) {
   try {
     const result = await requestOperation({
       title: review.destinationExists ? 'Confirm import' : 'Create a vault from backup',
-      description: `${review.new} new · ${review.identical} identical · ${review.conflicts} conflicting accounts.${duplicateWarning}\n${review.imported} entries will be imported. ${review.destinationExists ? 'A checkpoint of your current vault is kept.' : 'Choose a master password for the new local vault. This is separate from the backup password.'}`,
+      description: `${review.new} new · ${review.identical} identical · ${review.conflicts} conflicting accounts.${duplicateWarning}\n${review.imported} entries will be imported. ${review.destinationExists ? 'Your current vault is saved as a checkpoint, and replaced accounts stay in History.' : 'Choose a master password for the new local vault. This is separate from the backup password.'}`,
       fields: review.destinationExists ? [] : [{ ...password('masterPassword', 'New master password (at least 16 characters)'), onInput: gate.reset }, password('confirmation', 'Confirm new master password')],
       confirmLabel: review.destinationExists ? 'Import entries' : 'Create local vault',
       submit: async values => {
@@ -52,6 +53,7 @@ async function importFile(input) {
 }
 export function attachDataListeners() {
   attachCheckpointListeners();
+  attachHistoryListeners();
   const $ = id => document.getElementById(id); const file = $('importVaultFile');
   $('exportVault').addEventListener('click', () => runManagement(async () => {
     if (!await ensureVaultAccessible('Unlock your vault to export a backup.')) return;
@@ -66,7 +68,7 @@ export function attachDataListeners() {
   $('clearVault').addEventListener('click', () => runManagement(async () => {
     if (!await ensureVaultAccessible('Unlock the current vault before clearing entries.')) return;
     const { status } = await checked('VAULT_STATUS');
-    const result = await requestOperation({ title: 'Clear current entries', description: 'All current entries will be removed. Encrypted recovery history remains.', fields: [password()], confirmLabel: 'Clear entries', danger: true, submit: values => checked('CLEAR_VAULT_ENTRIES', { passphrase: values.password, expectedRevision: status.revision }) });
+    const result = await requestOperation({ title: 'Clear current entries', description: 'Remove current entries. Deleted accounts stay in History until you clear it.', fields: [password()], confirmLabel: 'Clear entries', danger: true, submit: values => checked('CLEAR_VAULT_ENTRIES', { passphrase: values.password, expectedRevision: status.revision }) });
     if (result && !await reportHistoryWarning(result)) showToast('Entries cleared. Deleted accounts stay in History.', 'success');
   }));
   $('snapshotList').addEventListener('click', event => {
@@ -81,7 +83,7 @@ export function attachDataListeners() {
     });
   });
   $('wipeDevice').addEventListener('click', () => runManagement(async () => {
-    const result = await requestOperation({ title: 'Erase only this device', description: 'Deletes the local vault, checkpoints, biometric setup and preferences. Exported backup files are not touched. If you cannot unlock damaged or forgotten data, choose erase without unlocking and type ERASE THIS DEVICE.', fields: [{ name: 'mode', label: 'Verification', options: [{ value: 'password', label: 'Verify current master password' }, { value: 'force', label: 'Erase without unlocking (irreversible)' }] }, { ...password(), required: false }, { name: 'confirmation', label: 'Type ERASE THIS DEVICE for erasure without unlocking', required: false }], confirmLabel: 'Erase this device', danger: true, submit: values => checked('WIPE_DEVICE', { passphrase: values.password, force: values.mode === 'force', confirmation: values.confirmation }) });
+    const result = await requestOperation({ title: 'Erase only this device', description: 'Deletes the local vault, History, checkpoints, biometric setup and preferences. Exported backup files are not touched. If you cannot unlock damaged or forgotten data, choose erase without unlocking and type ERASE THIS DEVICE.', fields: [{ name: 'mode', label: 'Verification', options: [{ value: 'password', label: 'Verify current master password' }, { value: 'force', label: 'Erase without unlocking (irreversible)' }] }, { ...password(), required: false }, { name: 'confirmation', label: 'Type ERASE THIS DEVICE for erasure without unlocking', required: false }], confirmLabel: 'Erase this device', danger: true, submit: values => checked('WIPE_DEVICE', { passphrase: values.password, force: values.mode === 'force', confirmation: values.confirmation }) });
     if (result) location.reload();
   }));
 }

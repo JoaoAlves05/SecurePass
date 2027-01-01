@@ -21,6 +21,14 @@ export const vaultHandlers = new Map([
     return { entry, ...report };
   }],
   ['DELETE_CREDENTIAL', async m => { const report = {}; await vault.deleteCredential(validateString(m.id, 64, 'id', true), report); return report; }],
+  ['HISTORY_LIST', async () => vault.historyList()],
+  ['HISTORY_VERSIONS', async m => vault.historyVersions(validateString(m.accountId, 64, 'id', true))],
+  ['HISTORY_RESTORE', async m => {
+    const report = {};
+    const result = await vault.restoreAccountVersion(validateString(m.accountId, 64, 'id', true), validateString(m.versionId, 64, 'version', true),
+      validateString(m.expectedRevision, 64, 'revision', true), { allowDuplicate: m.allowDuplicate === true, report });
+    return { ...result, ...report };
+  }],
   ['KEEP_ALIVE', async () => ({ alive: await vault.keepAlive() })],
   ['AUTHORIZE_MASTER_PASSWORD', async (m, s) => {
     const owner = masterAuthorizationOwner(m, s);

@@ -99,6 +99,139 @@ try {
   await freeStorage(worker);
   assert.equal((await send(popup, 'LIST_CREDENTIALS')).entries[0].password, 'Fictional second login');
 
+  // The History screen, from an empty vault.
+  await send(popup, 'WIPE_DEVICE', { force: true, confirmation: 'ERASE THIS DEVICE' });
+  await send(popup, 'INITIALIZE_VAULT', { passphrase: PASS });
+  const idle = () => popup.waitForFunction(() => !document.querySelector('#managementActivity').textContent);
+  const openBackups = async () => {
+    await popup.reload();
+    await popup.locator('#openSettings').click();
+    // The section is remembered in the address, so it may already be showing.
+    const link = popup.locator('[data-settings-section="backupsSection"]');
+    await link.or(popup.locator('#history')).filter({ visible: true }).first().waitFor();
+    if (await link.isVisible()) await link.click();
+  };
+  const add = async (site, username, password, notes = '') => (await send(popup, 'STORE_CREDENTIAL', { entry: { site, username, password, notes } })).entry.id;
+  const accounts = async () => (await send(popup, 'LIST_CREDENTIALS')).entries;
+  const byId = async id => (await accounts()).find(item => item.id === id);
+  const four = ({ site, username, password, notes }) => ({ site, username, password, notes });
+  const row = name => popup.locator('#historyList .history-item').filter({ hasText: name });
+  const capture = name => popup.screenshot({ path: `${output}/${name}.png` });
+  const confirmRestore = async () => {
+    await popup.locator('#operationConfirm').click();
+    await popup.locator('#operationDialog').waitFor({ state: 'hidden' });
+    await idle();
+  };
+
+  await openBackups();
+  await popup.waitForFunction(() => document.querySelector('#historyStatus').textContent.startsWith('Nothing here yet.'));
+  assert.equal(await popup.locator('#wholeVault').getAttribute('open'), null, 'Whole vault starts closed.');
+
+  // Delete an account, edit others fifty times, then get it back through the screen.
+  const original = { site: 'https://bank.example', username: 'ana', password: 'Fictional bank login', notes: 'Fictional branch 12' };
+  const bank = await add(original.site, original.username, original.password, original.notes);
+  const others = [];
+  for (const [site, username] of [['https://mail.example', 'ana'], ['https://shop.example', 'a.silva'], ['https://forum.example', 'ana_s'], ['https://travel.example', 'ana'], ['https://library.example', '4021']]) {
+    others.push(await add(site, username, `Fictional ${username} at ${site}`));
+  }
+  await openBackups();
+  await popup.locator('#closeSettings').click();
+  await popup.locator('#closeSettings').click();
+  await popup.locator('#tab-vault').click();
+  popup.once('dialog', dialog => { assert.match(dialog.message(), /stays in History/); dialog.accept(); });
+  await popup.locator('#vaultList .vault-item').filter({ hasText: 'bank.example' }).getByRole('button', { name: 'Delete credential' }).click();
+  await popup.locator('#vaultList .vault-item').filter({ hasText: 'bank.example' }).waitFor({ state: 'detached' });
+  for (let edit = 0; edit < 50; edit++) await send(popup, 'UPDATE_CREDENTIAL', { id: others[edit % 5], updates: { password: `Fictional edit ${edit}` } });
+  const untouched = await accounts();
+  await openBackups();
+  await row('bank.example · ana').getByText(/^Deleted · today/).waitFor();
+  assert.doesNotMatch(await popup.locator('#backupsSection').textContent(), /Fictional bank login|Fictional branch|Fictional edit/);
+  await capture('history-list');
+  await row('bank.example · ana').getByRole('button', { name: /^Restore/ }).click();
+  await popup.locator('#operationDialog').waitFor({ state: 'visible' });
+  assert.equal(await popup.locator('#operationTitle').textContent(), 'Restore https://bank.example · ana?');
+  await capture('history-restore-deleted');
+  await confirmRestore();
+  assert.deepEqual(four(await byId(bank)), original);
+  assert.deepEqual((await accounts()).filter(item => item.id !== bank), untouched, 'Restoring one account changes no other.');
+  await row('bank.example').waitFor({ state: 'detached' });
+
+  // Earlier versions of one account.
+  const mail = others[0];
+  await send(popup, 'UPDATE_CREDENTIAL', { id: mail, updates: { notes: 'Fictional recovery codes' } });
+  await openBackups();
+  await row('mail.example · ana').getByRole('button', { name: /^Earlier versions/ }).click();
+  await popup.locator('#historyAccount').waitFor({ state: 'visible' });
+  assert.equal(await popup.locator('#historyList').isVisible(), false);
+  assert.equal(await popup.locator('#historyAccountState').textContent(), 'Current');
+  assert.equal(await popup.locator('#historyVersions .history-item').count(), 5);
+  await capture('history-versions');
+  const beforeRestore = await accounts();
+  await popup.locator('#historyVersions .history-item').first().getByRole('button').click();
+  await popup.locator('#operationDialog').waitFor({ state: 'visible' });
+  assert.match(await popup.locator('#operationDescription').textContent(), /^Only this account changes: notes go back to the version of today/);
+  await capture('history-restore-version');
+  await confirmRestore();
+  assert.equal((await byId(mail)).notes, '');
+  assert.deepEqual((await accounts()).filter(item => item.id !== mail), beforeRestore.filter(item => item.id !== mail));
+  await popup.locator('#historyBack').click();
+  assert.equal(await popup.locator('#historyList').isVisible(), true);
+
+  // A second account with the same website and username is announced before restoring.
+  await send(popup, 'DELETE_CREDENTIAL', { id: others[1] });
+  await add('https://shop.example', 'a.silva', 'Fictional replacement');
+  await openBackups();
+  await row('shop.example · a.silva').getByRole('button', { name: /^Restore/ }).click();
+  await popup.locator('#operationDialog').waitFor({ state: 'visible' });
+  assert.equal(await popup.locator('#operationNoticeTitle').textContent(), 'This makes a duplicate');
+  assert.equal(await popup.locator('#operationConfirm').textContent(), 'Restore anyway');
+  await capture('history-restore-duplicate');
+  await popup.locator('#operationCancel').click();
+  await idle();
+  assert.equal((await accounts()).filter(item => item.site === 'https://shop.example').length, 1, 'Cancelling restores nothing.');
+  await row('shop.example · a.silva').getByRole('button', { name: /^Restore/ }).click();
+  await popup.locator('#operationDialog').waitFor({ state: 'visible' });
+  await confirmRestore();
+  assert.equal((await accounts()).filter(item => item.site === 'https://shop.example').length, 2);
+
+  // The whole-vault checkpoints are read only when the section is opened.
+  await openBackups();
+  assert.equal(await popup.locator('#snapshotList article').count(), 0);
+  await popup.locator('#wholeVault > summary').click();
+  await popup.locator('#snapshotList article').first().waitFor();
+  await popup.locator('#wholeVault').scrollIntoViewIfNeeded();
+  await capture('history-whole-vault');
+
+  // Search and paging.
+  for (let i = 0; i < 55; i++) await add(`https://many${String(i).padStart(2, '0')}.example`, 'ana', `Fictional many ${i}`);
+  await send(popup, 'CLEAR_VAULT_ENTRIES', { passphrase: PASS });
+  await openBackups();
+  await popup.locator('#historyList .history-item').first().waitFor();
+  assert.equal(await popup.locator('#historyList .history-item').count(), 50);
+  await popup.locator('#historyMore').click();
+  assert.ok(await popup.locator('#historyList .history-item').count() > 55);
+  await popup.locator('#historySearch').fill('MANY07');
+  assert.equal(await popup.locator('#historyList .history-item').count(), 1);
+  await popup.locator('#historySearch').fill('nothing like this');
+  await popup.locator('#historyNoMatch').waitFor({ state: 'visible' });
+  await popup.locator('#historySearch').fill('');
+
+  // Locking takes every account name off the screen.
+  await send(popup, 'LOCK_VAULT');
+  await popup.waitForFunction(() => document.querySelector('#historyStatus').textContent === 'Unlock your vault to see History.');
+  assert.equal(await popup.locator('#historyList > *, #historyVersions > *, #snapshotList > *').count(), 0);
+  assert.equal(await popup.locator('#historyAccountTitle').textContent(), '');
+  await capture('history-locked');
+
+  // The wide management page, in the dark theme.
+  await send(popup, 'UNLOCK_VAULT', { passphrase: PASS });
+  await popup.emulateMedia({ colorScheme: 'dark' });
+  await popup.setViewportSize({ width: 1100, height: 800 });
+  await popup.goto(`${popup.url().split('?')[0].split('#')[0]}?manage=1#backupsSection`);
+  await popup.locator('#historyList .history-item').first().waitFor();
+  assert.ok(await popup.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await capture('history-management-dark');
+
   assert.deepEqual(errors, []);
   console.log('History browser scenario passed');
 } finally {

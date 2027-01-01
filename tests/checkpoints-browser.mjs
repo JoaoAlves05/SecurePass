@@ -4,6 +4,7 @@ import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { screenshotPath } from './helpers/screenshots.js';
+import { openWholeVault } from './helpers/wholeVault.js';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-checkpoints-`);
 const captures = screenshotPath('checkpoint-review');
@@ -43,6 +44,7 @@ try {
   const point = (await send(page, 'RECOVERY_ARCHIVE_STATUS')).snapshots[0];
   await send(page, 'UPDATE_CREDENTIAL', { id: 'work', updates: { password: 'New unrelated work password' } });
   await page.reload();
+  await openWholeVault(page);
   const card = page.locator(`[data-checkpoint-id="${point.id}"]`);
   await page.waitForFunction(() => document.querySelector('#snapshotList').textContent.includes('deleted entry'));
   assert.equal(await page.locator('.snapshot-item').count(), 3);
@@ -124,6 +126,7 @@ try {
   await page.locator('#masterForm [type="submit"]').click(); await page.locator('#masterChangeError').waitFor({ state: 'visible' });
   assert.match(await page.locator('#masterChangeError').textContent(), /older checkpoint/);
   await page.locator('[data-settings-section="backupsSection"]').click();
+  await openWholeVault(page);
   const legacy = page.locator(`[data-checkpoint-id="${olderId}"]`);
   await legacy.locator('[data-snapshot-action="review"]').click(); await title(page, 'Unlock older checkpoint');
   await page.locator('#operation-password').fill('Wrong older password'); await page.locator('#operationConfirm').click();
@@ -141,6 +144,7 @@ try {
   await send(page, 'LOCK_VAULT'); await send(page, 'UNLOCK_VAULT', { passphrase: NEXT });
   // Verify both popup themes, short layouts and privacy of locked cards.
   await page.setViewportSize({ width: 400, height: 650 }); await page.goto(`${base}#backupsSection`); await page.locator('#openSettings').click();
+  await openWholeVault(page);
   for (const theme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: theme }); await page.waitForFunction(theme => document.body.dataset.theme === theme, theme);
     await page.waitForFunction(() => document.querySelector('#snapshotList').textContent.includes('entry saved'));
@@ -180,6 +184,7 @@ try {
   await send(page, 'UNLOCK_VAULT', { passphrase: NEXT });
   // Explicit deletion validates the current password, leaves contents alone and creates no checkpoint.
   await page.reload(); await page.locator('#openSettings').click();
+  await openWholeVault(page);
   const beforeClear = (await send(page, 'LIST_CREDENTIALS')).entries;
   await page.locator('#clearCheckpointHistory').click(); await title(page, 'Clear checkpoint history');
   await page.locator('#operation-password').fill('Wrong current password'); await page.locator('#operationConfirm').click();
@@ -201,6 +206,7 @@ try {
   for (const count of [null, 65]) {
     const fixture = await seedReviewFixture(count);
     await page.reload(); await page.locator('#openSettings').click();
+    await openWholeVault(page);
     await page.locator(`[data-checkpoint-id="${fixture}"] [data-snapshot-action="review"]`).click(); await idle(page);
     if (count === null) {
       assert.equal(await page.locator('#checkpointReviewFullRestore').isDisabled(), true);
