@@ -107,3 +107,5 @@ button.history-row { flex-direction: row; align-items: center; gap: 10px; width:
 .checkpoint-notice[hidden] { display: none; }
 .checkpoint-notice p { margin: 0; flex: 1; font-size: 12px; line-height: 1.5; }
 .checkpoint-notice .compact-btn { width: auto; margin: 0; }
+/* Nothing to say takes no room, and the live region stays in place for the next message. */
+#historyStatus:empty { padding: 0; }

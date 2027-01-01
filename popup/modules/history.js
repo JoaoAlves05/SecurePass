@@ -84,7 +84,7 @@ function renderLastChange(point) {
   $('lastChange').hidden = !point;
   $('lastChangeUndo').hidden = Boolean(point?.unreadable);
   if (!point) { $('lastChangeTitle').textContent = $('lastChangeDetail').textContent = ''; return; }
-  $('lastChangeTitle').textContent = point.unreadable ? 'Last large change' : `${LARGE_CHANGES[point.type]} · ${when(point.at)}`;
+  $('lastChangeTitle').textContent = point.unreadable ? 'Last large change' : `Last large change · ${LARGE_CHANGES[point.type]}, ${when(point.at)}`;
   $('lastChangeDetail').textContent = point.unreadable ? 'It can’t be read. Use Clear history to remove it.'
     : `${accountsCount(point.count)} before it. Undo is available until ${day(point.until)}.`;
 }

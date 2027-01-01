@@ -255,7 +255,8 @@ try {
   await add('https://after.example', 'ana', 'Fictional added afterwards');
   await openBackups();
   await popup.locator('#lastChange').waitFor({ state: 'visible' });
-  assert.match(await popup.locator('#lastChangeTitle').textContent(), /^Cleared entries · today/);
+  assert.match(await popup.locator('#lastChangeTitle').textContent(), /^Last large change · Cleared entries, today /);
+  assert.ok((await popup.locator('#historyStatus').boundingBox())?.height === 0 || !await popup.locator('#historyStatus').isVisible(), 'an empty status leaves no gap above the card');
   assert.match(await popup.locator('#lastChangeDetail').textContent(), new RegExp(`^${beforeClear.length} accounts before it. Undo is available until `));
   await capture('history-last-change');
   await popup.locator('#lastChangeUndo').click();
