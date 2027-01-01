@@ -211,3 +211,16 @@ test('the routes are refused outside the extension page', () => {
     for (const sender of senders) assert.throws(() => authorizeMessage({ type }, sender), /Forbidden/);
   }
 });
+
+test('a point that expires while the vault stays open is deleted the next time it is looked up', async () => {
+  await clearVault();
+  const record = await storage.readLocalVaultRecordRaw();
+  const now = Date.now; const later = now() + 30 * 86400000 + 1000;
+  // The session deadline is left valid, so this is not an unlock tidying up.
+  for (const value of Object.values(areas.session)) if (value?.deadline) value.deadline = later + 60000;
+  Date.now = () => later;
+  try { assert.equal(await point(), undefined); }
+  finally { Date.now = now; }
+  assert.equal(await storage.readLastChange(), null);
+  assert.deepEqual(await storage.readLocalVaultRecordRaw(), record);
+});
