@@ -472,7 +472,7 @@
                 <input id="importVaultFile" type="file" accept=".json" class="hidden" />
               </div>
               <section id="history" class="history" aria-labelledby="historyHeading">
-                <div class="settings-group-heading history-heading"><div><h4 id="historyHeading" tabindex="-1">History</h4><p class="row-sub">Deleted and changed accounts. Old passwords stay encrypted on this PC.</p></div><button id="clearHistory" type="button" class="settings-text-action" hidden>Clear history</button></div>
+                <div class="settings-group-heading history-heading"><div><h4 id="historyHeading" tabindex="-1">History</h4><p class="row-sub">Deleted and changed accounts. Old passwords stay encrypted on this PC.</p></div><div class="history-actions"><button id="clearHistory" type="button" class="secondary compact-btn" hidden>Clear history</button></div></div>
                 <p id="historyStatus" class="settings-status" role="status" aria-live="polite"></p>
                 <button id="historyUnlock" type="button" class="secondary compact-btn" hidden>Unlock</button>
                 <div id="lastChange" class="history-item card" hidden>
@@ -492,7 +492,7 @@
                 <button id="historyBack" type="button" class="settings-text-action history-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m14 6-6 6 6 6" /></svg>History</button>
                 <header><h4 id="historyAccountTitle" tabindex="-1"></h4><p id="historyAccountState" class="row-sub"></p></header>
                 <div id="historyVersions" class="history-list" aria-label="Versions of this account"></div>
-                <button id="historyRemove" type="button" class="settings-text-action history-remove">Remove this account from History</button>
+                <div class="history-actions"><button id="historyRemove" type="button" class="secondary compact-btn history-remove">Remove this account from History</button></div>
               </section>
             </section>
             <section id="advancedSection" class="settings-section" aria-labelledby="advancedHeading" hidden>

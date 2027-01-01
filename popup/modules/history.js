@@ -292,7 +292,9 @@ function renderAccount(accountId, detail) {
     const card = versionCard(accountId, version, `Used until ${when(version.at)}`, fields);
     const others = version.differs.filter(field => !fields.includes(field));
     if (others.length) card.append(element('p', 'history-also', `Also changes: ${listed(others)}`));
-    card.append(button('Use this version', 'settings-text-action history-use', 'restore', { accountId, versionId: version.versionId }, `Use the version used until ${when(version.at)}`));
+    const actions = document.createElement('div'); actions.className = 'history-actions';
+    actions.append(button('Use this version', 'secondary compact-btn history-use', 'restore', { accountId, versionId: version.versionId }, `Use the version used until ${when(version.at)}`));
+    card.append(actions);
     cards.push(card);
   });
   $('historyVersions').replaceChildren(...cards);

@@ -100,8 +100,7 @@ button.history-row { flex-direction: row; align-items: center; gap: 10px; width:
 .history-value { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
 .history-field .icon-btn { flex: 0 0 32px; width: 32px; min-width: 32px; min-height: 32px; padding: 0; }
 .history-also { font-size: 12px; color: var(--text-muted); }
-.history .history-use { align-self: flex-start; width: auto; min-height: 32px; margin: 0; padding: 4px 0; }
-.history-remove { align-self: flex-start; color: var(--danger); }
+#historyRemove { color: var(--danger); }
 .history :is(button.history-row, .history-open, .icon-btn, .history-use, .history-remove):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .checkpoint-notice { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .checkpoint-notice[hidden] { display: none; }
