@@ -7,6 +7,7 @@ import { resetInactivityTimer } from './vaultSession.js';
 import { checked, runManagement } from './management.js';
 import { requestOperation } from './operationDialog.js';
 import { ensureVaultAccessible } from './vault.js';
+import { requestVaultUnlock } from './vaultUnlock.js';
 import { showToast } from './toast.js';
 import { reportHistoryWarning } from './historyWarning.js';
 import { HISTORY_UNREADABLE } from '../../src/historyWarnings.js';
@@ -100,21 +101,42 @@ function undoDescription(review) {
   return `Your vault goes back to how it was before: ${accountsCount(review.count)}.\n${moves.join(', ')}.\n${later}`;
 }
 
+async function confirmUndo(review) {
+  return requestOperation({
+    title: `Undo “${LARGE_CHANGES[review.type]}” of ${when(review.at)}?`, description: undoDescription(review), cancelOnLock: true,
+    confirmLabel: 'Undo', busyLabel: 'Undoing…',
+    submit: () => checked('LAST_CHANGE_UNDO', { id: review.id, expectedRevision: review.revision })
+  });
+}
 async function undoLastChange() {
   if (!await ensureVaultAccessible('Unlock your vault to undo.')) return;
-  const review = await checked('LAST_CHANGE_REVIEW');
-  const result = await requestOperation({
-    title: `Undo “${LARGE_CHANGES[review.type]}” of ${when(review.at)}?`, description: undoDescription(review), cancelOnLock: true,
-    fields: review.requiresAuthentication ? [{ name: 'password', label: 'Master password', type: 'password' }] : [],
-    confirmLabel: 'Undo', busyLabel: 'Undoing…',
-    submit: async values => {
-      if (review.requiresAuthentication) await checked('UNLOCK_VAULT', { passphrase: values.password });
-      const answer = await checked('LAST_CHANGE_UNDO', { id: review.id, expectedRevision: review.revision });
-      if (answer.requiresAuthentication) throw new Error('Close this and choose Undo again to enter your master password.');
-      return answer;
+  let review = await checked('LAST_CHANGE_REVIEW');
+  // A large change is undone only soon after the master password or biometrics were checked. That
+  // check can also run out while the confirmation is open.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (review.requiresAuthentication) {
+      if (!await requestVaultUnlock('Confirm to undo a large change.', { confirmIdentity: true })) return;
+      review = await checked('LAST_CHANGE_REVIEW');
     }
+    const result = await confirmUndo(review);
+    if (!result?.requiresAuthentication) {
+      if (result) showToast('Undone. Your vault is back to how it was.', 'success');
+      return;
+    }
+    review = { ...review, requiresAuthentication: true };
+  }
+}
+
+async function clearAllHistory() {
+  if (!await ensureVaultAccessible('Unlock your vault to clear History.')) return;
+  const { status } = await checked('VAULT_STATUS');
+  const result = await requestOperation({
+    layout: 'recovery', title: 'Clear history', danger: true, confirmLabel: 'Clear history',
+    description: 'Permanently delete History and the Undo of the last large change on this device. Your current vault and exported backups are kept. Future changes are recorded again.',
+    fields: [{ name: 'password', label: 'Current master password', type: 'password' }],
+    submit: values => checked('CLEAR_HISTORY', { passphrase: values.password, expectedRevision: status.revision })
   });
-  if (result) showToast('Undone. Your vault is back to how it was.', 'success');
+  if (result) showToast('History cleared.', 'success');
 }
 
 function renderRows() {
@@ -362,6 +384,9 @@ export function attachHistoryListeners() {
   });
   $('historyUnlock').addEventListener('click', () => runManagement(() => ensureVaultAccessible('Unlock your vault to see History.')));
   $('historyBack').addEventListener('click', backToList);
+  $('clearHistory').addEventListener('click', () => runManagement(clearAllHistory));
+  // Offered whenever there is a vault: it is the way out of a history that cannot be read.
+  document.addEventListener('vault-ui-state', () => { $('clearHistory').hidden = !state.vaultInitialized; });
   $('lastChangeUndo').addEventListener('click', () => runManagement(undoLastChange));
   $('historyRemove').addEventListener('click', () => runManagement(() => remove(account)));
   for (const id of ['historyList', 'historyVersions']) $(id).addEventListener('click', event => {

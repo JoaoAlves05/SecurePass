@@ -4,7 +4,6 @@ import { mkdtemp, rm, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { screenshotPath } from './helpers/screenshots.js';
-import { openWholeVault } from './helpers/wholeVault.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const profile = await mkdtemp(`${tmpdir()}/securepass-backup-dialogs-`);
@@ -18,7 +17,8 @@ async function send(page, type, data = {}) {
 }
 async function idle(page) { await page.waitForFunction(() => !document.querySelector('#managementActivity').textContent); }
 async function dialog(page, text) { await page.waitForFunction(text => document.querySelector('#operationDialog').open && document.querySelector('#operationTitle').textContent === text, text); }
-async function cancel(page) { await page.locator('#operationCancel').click(); await idle(page); if (await page.locator('#checkpointReview').isVisible()) await page.locator('#checkpointReviewBack').click(); }
+async function undoDialog(page) { await page.waitForFunction(() => document.querySelector('#operationDialog').open && document.querySelector('#operationTitle').textContent.startsWith('Undo “Imported a backup”')); }
+async function cancel(page) { await page.locator('#operationCancel').click(); await idle(page); }
 async function capture(page, name) {
   await page.waitForFunction(() => !document.querySelector('#toast').classList.contains('visible'));
   await page.screenshot({ path: `${captures}/${name}.png`, animations: 'disabled' });
@@ -46,9 +46,11 @@ try {
   await send(page, 'INITIALIZE_VAULT', { passphrase: PASS });
   await send(page, 'STORE_CREDENTIAL', { entry: { id: 'first', site: 'https://example.com', username: 'fictional', password: 'Disposable first secret' } });
   await send(page, 'STORE_CREDENTIAL', { entry: { id: 'second', site: 'https://example.org', password: 'Disposable second secret' } });
+  const added = { entries: [{ id: 'third', site: 'https://example.net', username: 'fictional', password: 'Disposable third secret' }] };
+  const { token } = await send(page, 'PREVIEW_BACKUP', { data: added });
+  await send(page, 'COMMIT_BACKUP', { data: added, token });
   await page.reload(); await page.locator('#openSettings').click(); await page.locator('[data-settings-section="backupsSection"]').click();
-  await openWholeVault(page);
-  await page.waitForFunction(() => document.querySelectorAll('[data-snapshot-action="review"]').length >= 2);
+  await page.locator('#lastChangeUndo').waitFor();
   const revision = (await send(page, 'VAULT_STATUS')).status.revision;
 
   // Verify the actual popup route, both themes, narrow/short viewports and the tab layout.
@@ -61,10 +63,9 @@ try {
       assert.equal(await page.locator('#operation-backupPassword').evaluate(input => input === document.activeElement), true);
       assert.ok(await page.getByLabel('Backup password', { exact: true }).getAttribute('aria-describedby'));
       await fit(page); await capture(page, `export-${theme}-${width}`); await cancel(page);
-      await page.locator('[data-snapshot-action="review"]').first().click(); await page.locator('#checkpointReviewFullRestore').click(); await dialog(page, 'Restore whole vault');
-      assert.equal(await page.locator('#operationSummary dd').count(), 2);
-      assert.match(await page.locator('#operationNotice').textContent(), /kept in a checkpoint/);
-      await fit(page); await capture(page, `restore-${theme}-${width}`); await page.keyboard.press('Escape'); await idle(page); await page.locator('#checkpointReviewBack').click();
+      await page.locator('#lastChangeUndo').click(); await undoDialog(page);
+      assert.match(await page.locator('#operationDescription').textContent(), /1 account leaves the vault/);
+      await fit(page); await capture(page, `undo-${theme}-${width}`); await page.keyboard.press('Escape'); await idle(page);
     }
   }
   assert.equal((await send(page, 'VAULT_STATUS')).status.revision, revision, 'Review/cancel never changes the vault');
@@ -85,12 +86,12 @@ try {
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#operationConfirm').click()]);
   const data = JSON.parse(await readFile(await download.path(), 'utf8')); await idle(page);
   const contents = await page.evaluate(async ({ data, password }) => (await (await import('../src/backupCrypto.js')).decryptBackupPayload(data, password)).entries, { data, password: BACKUP });
-  assert.equal(contents.length, 2);
+  assert.equal(contents.length, 3);
 
-  await page.locator('[data-snapshot-action="review"]').first().click(); await page.locator('#checkpointReviewFullRestore').click(); await dialog(page, 'Restore whole vault');
+  await page.locator('#lastChangeUndo').click(); await undoDialog(page);
   assert.equal(await page.locator('#operationFields input[type="password"]').count(), 0);
-  assert.match(await page.locator('#operationDescription').textContent(), /master password.*stay the same/);
   await page.locator('#operationConfirm').click(); await idle(page);
+  await page.locator('#lastChange').waitFor({ state: 'hidden' });
 
   // A deferred action keeps its progress label and disables editable controls.
   await page.evaluate(() => {

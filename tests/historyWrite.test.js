@@ -2,7 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { IDBObjectStore } from 'fake-indexeddb';
 import { installChrome, resetStorage } from './helpers/chrome.js';
-import { historyItems, fillStorage } from './helpers/history.js';
+import { historyItems, fillStorage, fullUntilDeleted } from './helpers/history.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js');
 const storage = await import('../src/utils/storage.js');
@@ -57,17 +57,15 @@ test('with no room for the history, the save still happens and says so', async (
   assert.equal(report.historyWarning, 'not-recorded');
   assert.equal((await vault.listCredentials())[0].password, 'third');
   assert.deepEqual(await storage.readHistoryRecord(), history, 'what was already kept stays');
-  assert.equal((await storage.readRecoveryRecords()).length, 3);
 });
 
 test('with no room for any history, the history is dropped to save the vault and says so', async () => {
   await vault.storeCredential(entry('a')); await vault.updateCredential('a', { password: 'second' });
-  const restore = await fillStorage('accountHistory', 'recovery'); const report = {};
+  const restore = await fullUntilDeleted('accountHistory'); const report = {};
   try { await vault.deleteCredential('a', report); } finally { restore(); }
   assert.equal(report.historyWarning, 'cleared');
   assert.deepEqual(await vault.listCredentials(), []);
   assert.equal(await storage.readHistoryRecord(), null);
-  assert.deepEqual(await storage.readRecoveryRecords(), []);
 });
 
 test('a vault too large to write still fails and changes nothing', async () => {

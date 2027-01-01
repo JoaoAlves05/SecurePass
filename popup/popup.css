@@ -499,7 +499,6 @@ textarea:focus {
   transition: all 0.3s ease;
 }
 
-
 .generator-input-actions {
   display: flex;
   align-items: center;

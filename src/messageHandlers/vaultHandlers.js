@@ -7,7 +7,6 @@ import { previewBackup, commitBackup } from '../vault/backupService.js';
 import { masterAuthorizationOwner, cancelMasterAuthorization } from '../vault/masterAuthorization.js';
 import { withVaultLock } from '../vault/queue.js';
 import { copyInBackground } from '../clipboard/service.js';
-import { checkpointStatus, unlockCheckpoint, previewCheckpoint, recoverCheckpoint, removeCheckpoints, clearCheckpointPreviews } from '../vault/checkpoints.js';
 
 const historyTarget = m => [validateString(m.accountId, 64, 'id', true),
   m.versionId === undefined ? undefined : validateString(m.versionId, 64, 'version', true), validateString(m.field, 16, 'field', true)];
@@ -50,7 +49,7 @@ export const vaultHandlers = new Map([
   }],
   ['LAST_CHANGE_REVIEW', async () => vault.reviewLastChange()],
   ['LAST_CHANGE_UNDO', async m => vault.undoLastChange(validateString(m.id, 64, 'id', true), validateString(m.expectedRevision, 64, 'revision', true))],
-  ['CLEAR_HISTORY', async m => { await removeCheckpoints(validateMaster(m.passphrase), m.expectedRevision); return {}; }],
+  ['CLEAR_HISTORY', async m => { await vault.clearHistory(validateMaster(m.passphrase), m.expectedRevision); return {}; }],
   ['KEEP_ALIVE', async () => ({ alive: await vault.keepAlive() })],
   ['AUTHORIZE_MASTER_PASSWORD', async (m, s) => {
     const owner = masterAuthorizationOwner(m, s);
@@ -80,14 +79,5 @@ export const vaultHandlers = new Map([
     return report;
   }],
   ['WIPE_DEVICE', async m => { await wipeDevice(m.passphrase, { force: m.force === true, confirmation: m.confirmation }); return {}; }],
-  ['RECOVERY_ARCHIVE_STATUS', async () => ({ snapshots: await checkpointStatus() })],
-  ['UNLOCK_CHECKPOINT', async m => unlockCheckpoint(validateString(m.id, 80, 'checkpoint', true), validateMaster(m.passphrase), m.expectedRevision)],
-  ['PREVIEW_CHECKPOINT', async (m, s) => previewCheckpoint(validateString(m.id, 80, 'checkpoint', true), m.mode, masterAuthorizationOwner(m, s))],
-  ['RECOVER_CHECKPOINT', async (m, s) => recoverCheckpoint(m.token, m.entryId, masterAuthorizationOwner(m, s))],
-  ['REMOVE_CHECKPOINTS', async m => { await removeCheckpoints(validateMaster(m.passphrase), m.expectedRevision, m.id === undefined ? undefined : validateString(m.id, 80, 'checkpoint', true)); return {}; }],
-  ['CANCEL_CHECKPOINT_PREVIEW', async (m, s) => {
-    const owner = masterAuthorizationOwner(m, s);
-    await withVaultLock(() => clearCheckpointPreviews(owner, validateString(m.token, 64, 'preview', true)));
-    return {};
-  }]
+  ['DISMISS_CHECKPOINT_NOTICE', async () => { await vault.dismissCheckpointNotice(); return {}; }]
 ]);

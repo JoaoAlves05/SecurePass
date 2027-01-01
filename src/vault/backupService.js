@@ -83,7 +83,7 @@ export function commitBackup({ data, backupPassword, token, newMasterPassword })
       await session.activate(next, plan.entries, state.bytes, epoch);
     } else {
       const next = await createRecord(plan.entries, validateMaster(newMasterPassword, true));
-      await commitLocalRecovery(next, plan.entries, null, epoch);
+      await commitLocalRecovery(next, plan.entries, epoch);
     }
     await removeStorage('session', PREVIEW);
     return { count: plan.imported, ...report };

@@ -6,7 +6,7 @@ const vault = await import('../src/cryptoVault.js');
 const crypt = await import('../src/vault/crypto.js');
 const { createPayload, validatePayload, advancePayload, MAX_HISTORY_ITEMS } = await import('../src/vault/payload.js');
 const { validateImportData, MAX_VAULT_BYTES } = await import('../src/validation.js');
-const { readLocalVaultRecordRaw, readRecoveryRecords, writeLocalVaultRecordRaw } = await import('../src/utils/storage.js');
+const { readLocalVaultRecordRaw, readHistoryRecord, readLastChange, writeLocalVaultRecordRaw } = await import('../src/utils/storage.js');
 const PASS = 'Fictional history preservation master 123!';
 const NEXT = 'Fictional replacement history master 456!';
 const entry = id => ({ id, site: 'https://example.com', username: id, password: 'fictional password', notes: '', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' });
@@ -28,9 +28,9 @@ test('delete and clear persist encrypted tombstones across lock, unlock and unre
 });
 test('normal recreation is refused without changing vault/history; explicit import records restoration provenance', async () => {
   await vault.initializeVault(PASS); await vault.storeCredential(entry('a')); await vault.deleteCredential('a');
-  const before = await readLocalVaultRecordRaw(); const history = await readRecoveryRecords();
+  const before = await readLocalVaultRecordRaw(); const history = await readHistoryRecord();
   await assert.rejects(vault.storeCredential(entry('a')), /deleted.*Restore/);
-  assert.deepEqual(await readLocalVaultRecordRaw(), before); assert.deepEqual(await readRecoveryRecords(), history);
+  assert.deepEqual(await readLocalVaultRecordRaw(), before); assert.deepEqual(await readHistoryRecord(), history);
   const backup = await import('../src/vault/backupService.js');
   const data = { entries: [entry('a')] };
   const review = await backup.previewBackup(data, undefined, 'replace');
@@ -42,18 +42,17 @@ test('normal recreation is refused without changing vault/history; explicit impo
   const again = await vault.requireVault(); const deleted = await crypt.decryptPayloadWithKey(again.record, again.bytes);
   assert.deepEqual(deleted.tombstones, [{ id: 'a', revision: again.record.revision }]); assert.equal(deleted.provenance.length, 1);
 });
-test('master rotation preserves live and retained checkpoint history under the new key', async () => {
+test('master rotation preserves live and retained deletion history under the new key', async () => {
   await vault.initializeVault(PASS); await vault.storeCredential(entry('a')); await vault.deleteCredential('a'); await vault.storeCredential(entry('b'));
-  const before = await readLocalVaultRecordRaw(); const checkpoints = await readRecoveryRecords();
+  await vault.clearVaultEntries(PASS);
+  const before = await readLocalVaultRecordRaw(); const point = (await readLastChange()).record;
   const oldPayload = await crypt.decryptRecord(before, PASS);
   await vault.changeMasterPassword(PASS, NEXT);
   const after = await readLocalVaultRecordRaw(); const payload = await crypt.decryptRecord(after, NEXT);
   assert.deepEqual(payload.tombstones, oldPayload.tombstones); assert.deepEqual(payload.provenance, oldPayload.provenance);
-  const history = await readRecoveryRecords();
-  for (let i = 0; i < history.length; i++) {
-    assert.deepEqual((await crypt.decryptRecord(history[i], NEXT)).tombstones, (await crypt.decryptRecord(checkpoints[i], PASS)).tombstones);
-    await assert.rejects(crypt.decryptRecord(history[i], PASS));
-  }
+  const moved = (await readLastChange()).record;
+  assert.deepEqual((await crypt.decryptRecord(moved, NEXT)).tombstones, (await crypt.decryptRecord(point, PASS)).tombstones);
+  await assert.rejects(crypt.decryptRecord(moved, PASS));
 });
 test('old payload is read without writes and migrates on mutation; old clients refuse the new kind', async () => {
   const { record, bytes } = await crypt.createRecord([entry('a')], PASS);
@@ -87,14 +86,14 @@ test('history validation rejects collisions, missing identities, unknown schema,
   assert.throws(() => createPayload(large, { tombstones: history }), /including deletion history/);
   assert.deepEqual(advancePayload(payload, [], 'deleted').tombstones, [{ id: 'a', revision: 'deleted' }]);
 });
-test('deletion-history overflow aborts the live mutation without truncation or checkpoint changes', async () => {
+test('deletion-history overflow aborts the live mutation without truncation or history changes', async () => {
   const tombstones = Array.from({ length: MAX_HISTORY_ITEMS }, (_, i) => ({ id: `deleted-${i}`, revision: 'deleted' }));
   const { record } = await crypt.createRecord([entry('last')], PASS, { history: { tombstones } });
   await writeLocalVaultRecordRaw(record, null);
   await vault.unlockVault(PASS);
-  const checkpoints = await readRecoveryRecords();
+  const history = await readHistoryRecord();
   await assert.rejects(vault.deleteCredential('last'), /history capacity/);
   assert.deepEqual(await readLocalVaultRecordRaw(), record);
-  assert.deepEqual(await readRecoveryRecords(), checkpoints);
+  assert.deepEqual(await readHistoryRecord(), history);
   assert.equal((await vault.listCredentials())[0].id, 'last');
 });

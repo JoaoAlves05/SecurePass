@@ -1,4 +1,3 @@
-import { handleCheckpointAction, attachCheckpointListeners } from './checkpoints.js';
 import { ensureVaultAccessible } from './vault.js';
 import { showToast } from './toast.js';
 import { readBackupFile } from '../../src/backupFile.js';
@@ -52,7 +51,6 @@ async function importFile(input) {
   } finally { review.backupPassword = undefined; }
 }
 export function attachDataListeners() {
-  attachCheckpointListeners();
   attachHistoryListeners();
   const $ = id => document.getElementById(id); const file = $('importVaultFile');
   $('exportVault').addEventListener('click', () => runManagement(async () => {
@@ -71,19 +69,8 @@ export function attachDataListeners() {
     const result = await requestOperation({ title: 'Clear current entries', description: 'Remove current entries. Deleted accounts stay in History until you clear it, and you can undo this from History for 30 days.', fields: [password()], confirmLabel: 'Clear entries', danger: true, submit: values => checked('CLEAR_VAULT_ENTRIES', { passphrase: values.password, expectedRevision: status.revision }) });
     if (result && !await reportHistoryWarning(result)) showToast('Entries cleared. Deleted accounts stay in History.', 'success');
   }));
-  $('snapshotList').addEventListener('click', event => {
-    const button = event.target.closest('button[data-snapshot-action]');
-    if (!button || !$('snapshotList').contains(button)) return;
-    const { snapshotId: id, snapshotAction: action } = button.dataset;
-    runManagement(async () => {
-      const { snapshots } = await checked('RECOVERY_ARCHIVE_STATUS');
-      const selected = snapshots.find(item => item.id === id);
-      if (!selected) throw new Error('This version is no longer available. Review the updated history.');
-      await handleCheckpointAction(selected, action);
-    });
-  });
   $('wipeDevice').addEventListener('click', () => runManagement(async () => {
-    const result = await requestOperation({ title: 'Erase only this device', description: 'Deletes the local vault, History, the last large change, checkpoints, biometric setup and preferences. Exported backup files are not touched. If you cannot unlock damaged or forgotten data, choose erase without unlocking and type ERASE THIS DEVICE.', fields: [{ name: 'mode', label: 'Verification', options: [{ value: 'password', label: 'Verify current master password' }, { value: 'force', label: 'Erase without unlocking (irreversible)' }] }, { ...password(), required: false }, { name: 'confirmation', label: 'Type ERASE THIS DEVICE for erasure without unlocking', required: false }], confirmLabel: 'Erase this device', danger: true, submit: values => checked('WIPE_DEVICE', { passphrase: values.password, force: values.mode === 'force', confirmation: values.confirmation }) });
+    const result = await requestOperation({ title: 'Erase only this device', description: 'Deletes the local vault, History, the last large change, biometric setup and preferences. Exported backup files are not touched. If you cannot unlock damaged or forgotten data, choose erase without unlocking and type ERASE THIS DEVICE.', fields: [{ name: 'mode', label: 'Verification', options: [{ value: 'password', label: 'Verify current master password' }, { value: 'force', label: 'Erase without unlocking (irreversible)' }] }, { ...password(), required: false }, { name: 'confirmation', label: 'Type ERASE THIS DEVICE for erasure without unlocking', required: false }], confirmLabel: 'Erase this device', danger: true, submit: values => checked('WIPE_DEVICE', { passphrase: values.password, force: values.mode === 'force', confirmation: values.confirmation }) });
     if (result) location.reload();
   }));
 }

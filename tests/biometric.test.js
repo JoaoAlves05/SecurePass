@@ -52,17 +52,15 @@ test('non-PRF hardware never creates an insecure fallback', async () => {
   await assert.rejects(service.finishRegistration(request({ sessionId: prepared.sessionId, assertion: await assertion(prepared, pair), prfOutput: null }), sender), /does not support PRF/);
   assert.equal((await service.biometricStatus()).enabled, false);
 });
-test('verified biometric authentication renews full-restore eligibility; a failed ceremony does not', async () => {
-  const history = await import('../src/vault/checkpoints.js');
+test('verified biometric authentication renews the eligibility to undo; a failed ceremony does not', async () => {
   await vault.storeCredential({ id: 'mail', site: 'https://mail.example', password: 'Disposable entry secret' });
-  await vault.deleteCredential('mail');
-  const selected = (await history.checkpointStatus())[0].id;
+  await vault.clearVaultEntries(PASS);
   const { pair, prepared } = await registration();
   const prfOutput = b64(crypto.getRandomValues(new Uint8Array(32)));
   await service.finishRegistration(request({ sessionId: prepared.sessionId, assertion: await assertion(prepared, pair, 1), prfOutput }), sender);
   const stale = Date.now() - 5 * 60000;
   areas.session.vaultSessionV2.authenticatedAt = stale;
-  assert.equal((await history.previewCheckpoint(selected, 'vault', clientId)).requiresAuthentication, true);
+  assert.equal((await vault.reviewLastChange()).requiresAuthentication, true);
   const failed = await service.startAuthentication(request({}), sender);
   await assert.rejects(service.finishAuthentication(request({ sessionId: failed.sessionId,
     assertion: await assertion({ ...failed, challenge: 'wrong' }, pair, 2), prfOutput }), sender), /challenge/);
@@ -71,11 +69,23 @@ test('verified biometric authentication renews full-restore eligibility; a faile
   const start = await service.startAuthentication(request({}), sender);
   await service.finishAuthentication(request({ sessionId: start.sessionId, assertion: await assertion(start, pair, 2), prfOutput }), sender);
   assert.ok(areas.session.vaultSessionV2.authenticatedAt >= startedAt);
-  const preview = await history.previewCheckpoint(selected, 'vault', clientId);
-  assert.equal(preview.requiresAuthentication, false);
-  await history.recoverCheckpoint(preview.token, undefined, clientId);
+  const review = await vault.reviewLastChange();
+  assert.equal(review.requiresAuthentication, false);
+  await vault.undoLastChange(review.id, review.revision);
   assert.equal((await vault.listCredentials())[0].id, 'mail');
   assert.equal((await service.biometricStatus()).enabled, true);
+});
+test('unlocking with biometrics removes the old checkpoints too', async () => {
+  const { putCheckpoints, storedCheckpoints } = await import('./helpers/checkpoints.js');
+  const { pair, prepared } = await registration();
+  const prfOutput = b64(crypto.getRandomValues(new Uint8Array(32)));
+  await service.finishRegistration(request({ sessionId: prepared.sessionId, assertion: await assertion(prepared, pair), prfOutput }), sender);
+  await vault.lockVault();
+  await putCheckpoints([{ revision: 'left-over' }]);
+  const start = await service.startAuthentication(request({}), sender);
+  await service.finishAuthentication(request({ sessionId: start.sessionId, assertion: await assertion(start, pair), prfOutput }), sender);
+  assert.deepEqual(await storedCheckpoints(), []);
+  assert.equal((await vault.vaultStatus()).checkpointsRemoved, true);
 });
 test('forged completion, wrong owner, challenge and replay are rejected', async () => {
   const { pair, prepared } = await registration(); const prfOutput = encodeKey(crypto.getRandomValues(new Uint8Array(32)));
@@ -113,6 +123,7 @@ test('popup ceremonies work without documentId and remain bound to the popup ins
 
 test('fresh purpose-bound PRF authentication authorizes master rotation without the old password', async () => {
   await vault.storeCredential({ site: 'https://fictional.example', password: 'Disposable entry secret' });
+  await vault.clearVaultEntries(PASS);
   const { pair, prepared } = await registration();
   const prfOutput = b64(crypto.getRandomValues(new Uint8Array(32)));
   await service.finishRegistration(request({ sessionId: prepared.sessionId, assertion: await assertion(prepared, pair), prfOutput }), sender);
@@ -123,12 +134,11 @@ test('fresh purpose-bound PRF authentication authorizes master rotation without 
   const { vaultHandlers } = await import('../src/messageHandlers/vaultHandlers.js');
   const next = 'Replacement fictional password 456!';
   await vaultHandlers.get('CHANGE_MASTER_PASSWORD')(request({ authorization: grant.authorization, newPassphrase: next }), sender);
-  const { readRecoveryRecords } = await import('../src/utils/storage.js');
+  const { readLastChange } = await import('../src/utils/storage.js');
   const { decryptRecord } = await import('../src/vault/crypto.js');
-  const checkpoints = await readRecoveryRecords();
-  assert.equal(checkpoints.length, 1);
-  await decryptRecord(checkpoints[0], next);
-  await assert.rejects(decryptRecord(checkpoints[0], PASS));
+  const { record: point } = await readLastChange();
+  await decryptRecord(point, next);
+  await assert.rejects(decryptRecord(point, PASS));
   assert.equal((await service.biometricStatus()).enabled, false);
   await vault.lockVault();
   await vault.unlockVault(next);

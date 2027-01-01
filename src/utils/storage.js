@@ -108,11 +108,9 @@ export async function readLocalVaultRecordRaw() {
   });
 }
 
-export const CHECKPOINT_LIMIT = 3;
-
 // `history` is the account history and `lastChange` the point of the last large change to store with
 // this write: undefined leaves them, null deletes them.
-export async function writeLocalVaultRecordRaw(record, expectedRevision, { recoveryRecords, expectedRecoveryRecords, historyOnly = false, history, lastChange } = {}) {
+export async function writeLocalVaultRecordRaw(record, expectedRevision, { historyOnly = false, history, lastChange } = {}) {
   const db = await getDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(DB_STORE_NAME, 'readwrite');
@@ -133,30 +131,37 @@ export async function writeLocalVaultRecordRaw(record, expectedRevision, { recov
         tx.abort();
         return;
       }
-      const recovery = store.get('recovery');
-      recovery.onsuccess = () => {
-        const existing = recovery.result || [];
-        if (expectedRecoveryRecords !== undefined && JSON.stringify(existing) !== JSON.stringify(expectedRecoveryRecords)) {
-          failure = new Error('Recovery history changed. Review the checkpoints again.');
-          tx.abort();
-          return;
-        }
-        try {
-          if (recoveryRecords !== undefined) store.put(recoveryRecords.slice(0, CHECKPOINT_LIMIT), 'recovery');
-          else if (previous && !historyOnly) store.put([previous, ...existing].slice(0, CHECKPOINT_LIMIT), 'recovery');
-          if (history === null) store.delete(HISTORY_KEY);
-          else if (history !== undefined) store.put(history, HISTORY_KEY);
-          if (lastChange === null) store.delete(LAST_CHANGE_KEY);
-          else if (lastChange !== undefined) store.put(lastChange, LAST_CHANGE_KEY);
-          if (!historyOnly) store.put(record, VAULT_KEY);
-        } catch (error) {
-          failure = error;
-          tx.abort();
-        }
-      };
+      try {
+        if (history === null) store.delete(HISTORY_KEY);
+        else if (history !== undefined) store.put(history, HISTORY_KEY);
+        if (lastChange === null) store.delete(LAST_CHANGE_KEY);
+        else if (lastChange !== undefined) store.put(lastChange, LAST_CHANGE_KEY);
+        if (!historyOnly) store.put(record, VAULT_KEY);
+      } catch (error) {
+        failure = error;
+        tx.abort();
+      }
     };
     tx.oncomplete = () => { db.close(); resolve(); };
     tx.onerror = tx.onabort = () => { db.close(); reject(failure || tx.error || new Error('Vault write aborted.')); };
+  });
+}
+
+// Earlier versions of SecurePass kept whole copies of the vault here. Answers whether there were any.
+export async function deleteCheckpoints() {
+  const db = await getDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(DB_STORE_NAME);
+    let found = false;
+    const request = store.get('recovery');
+    request.onsuccess = () => {
+      if (request.result === undefined) return;
+      found = Boolean(request.result?.length);
+      store.delete('recovery');
+    };
+    tx.oncomplete = () => { db.close(); resolve(found); };
+    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('Storage cleanup failed.')); };
   });
 }
 
@@ -172,21 +177,3 @@ async function readStored(key) {
   });
 }
 
-export async function readRecoveryRecords() {
-  const db = await getDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE_NAME, 'readwrite');
-    const request = tx.objectStore(DB_STORE_NAME).get('recovery');
-    request.onsuccess = () => {
-      if (request.result?.length > CHECKPOINT_LIMIT) tx.objectStore(DB_STORE_NAME).put(request.result.slice(0, CHECKPOINT_LIMIT), 'recovery');
-    };
-    tx.oncomplete = () => { db.close(); resolve((request.result || []).slice(0, CHECKPOINT_LIMIT)); };
-    tx.onerror = tx.onabort = () => { db.close(); reject(tx.error || new Error('Recovery read failed.')); };
-  });
-}
-
-export async function snapshotId(record) {
-  if (record.revision) return record.revision;
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(record)));
-  return `unversioned-${Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('')}`;
-}

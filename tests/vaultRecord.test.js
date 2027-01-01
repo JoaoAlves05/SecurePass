@@ -16,11 +16,11 @@ test('revision, epoch, ancestry and ciphertext tampering fail authenticated decr
   }
 });
 
-test('a checkpoint reprotected under the same content ID gets fresh ciphertext with the same contents', async () => {
+test('a record reprotected under the same content ID gets fresh ciphertext with the same contents', async () => {
   const first = await crypt.createRecord(entries, PASS);
   const payload = await crypt.decryptPayloadWithKey(first.record, first.bytes);
-  const a = await crypt.protectCheckpoint(first.record, payload.entries, first.record, first.bytes, payload);
-  const b = await crypt.protectCheckpoint(first.record, payload.entries, first.record, first.bytes, payload);
+  const a = await crypt.reprotectRecord(first.record, payload.entries, first.record, first.bytes, payload);
+  const b = await crypt.reprotectRecord(first.record, payload.entries, first.record, first.bytes, payload);
   assert.equal(a.revision, b.revision); assert.notEqual(a.data.ciphertext, b.data.ciphertext);
   assert.deepEqual(await crypt.decryptPayloadWithKey(a, first.bytes), await crypt.decryptPayloadWithKey(b, first.bytes));
 });

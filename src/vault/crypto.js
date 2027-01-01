@@ -112,8 +112,8 @@ export async function restorePayload(current, payload, bytes) {
   return record;
 }
 
-// Historical contents share the active protection, retaining their content ID/date.
-export async function protectCheckpoint(previous, entries, active, bytes, history) {
+// Saved contents moved under the active protection, retaining their content ID and date.
+export async function reprotectRecord(previous, entries, active, bytes, history) {
   entries = validateVaultEntries(entries);
   const record = { ...active, revision: previous.revision || crypto.randomUUID(), parents: [], updatedAt: previous.updatedAt };
   record.data = await seal(createPayload(entries, history), await payloadKey(bytes), dataContext(record));

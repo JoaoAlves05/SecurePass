@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { installChrome, resetStorage, areas, failWhen } from './helpers/chrome.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js');
-const checkpoints = await import('../src/vault/checkpoints.js');
 const storage = await import('../src/utils/storage.js');
 const crypt = await import('../src/vault/crypto.js');
 const settings = await import('../src/settings.js');
@@ -72,13 +71,6 @@ test('import IDs normalized, duplicates rejected and repeated backups skipped', 
   await assert.rejects(imported({ entries: [entry('same'), entry('same')] }), /Duplicate/);
   assert.equal((await vault.listCredentials()).length, 1);
 });
-test('recovery restores prior encrypted snapshot without deleting current copy', async () => {
-  await vault.initializeVault(PASS); await vault.storeCredential(entry('one')); await vault.deleteCredential('one');
-  const [latest] = await checkpoints.checkpointStatus();
-  const preview = await checkpoints.previewCheckpoint(latest.id, 'vault', 'vault-test');
-  await checkpoints.recoverCheckpoint(preview.token, undefined, 'vault-test'); assert.equal((await vault.listCredentials()).length, 1);
-  assert.ok((await storage.readRecoveryRecords()).length >= 2);
-});
 test('unversioned data is refused without migration and keeps its exact bytes', async () => {
   const salt = crypto.getRandomValues(new Uint8Array(16)); const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await crypt.deriveMasterKey('legacy', salt); const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify({ entries: [entry('legacy')] })));
@@ -86,7 +78,7 @@ test('unversioned data is refused without migration and keeps its exact bytes', 
   await storage.writeLocalVaultRecordRaw(legacy, null);
   await assert.rejects(vault.unlockVault('legacy'), /not in a format SecurePass opens/);
   assert.deepEqual(await storage.readLocalVaultRecordRaw(), legacy);
-  assert.deepEqual(await storage.readRecoveryRecords(), []);
+  assert.equal(await storage.readHistoryRecord(), null);
 });
 
 

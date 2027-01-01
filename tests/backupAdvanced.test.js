@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { installChrome, resetStorage, areas, failWhen } from './helpers/chrome.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js');
-const checkpoints = await import('../src/vault/checkpoints.js');
 const storage = await import('../src/utils/storage.js');
 const backup = await import('../src/vault/backupService.js');
 const recovery = await import('../src/vault/recovery.js');
@@ -13,7 +12,7 @@ const entry = (id, password = 'Disposable secret') => ({ id, site: 'https://exam
 const session = await import('../src/vault/session.js');
 beforeEach(async () => { await vault.lockVault(); resetStorage(); });
 
-test('an unversioned record cannot leave a recovery marker or invalid checkpoint', async () => {
+test('an unversioned record cannot leave a recovery marker or be re-protected', async () => {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await crypt.deriveMasterKey(PASS, salt);
@@ -23,7 +22,7 @@ test('an unversioned record cannot leave a recovery marker or invalid checkpoint
   assert.equal(await storage.readLocalVaultRecordRaw(), null);
   assert.equal(areas.local.localRestorePending, undefined);
   const active = await crypt.createRecord([entry('active')], PASS);
-  await assert.rejects(crypt.protectCheckpoint({ revision: { malformed: true } }, [entry('legacy')], active.record, active.bytes), /Invalid vault identity/);
+  await assert.rejects(crypt.reprotectRecord({ revision: { malformed: true } }, [entry('legacy')], active.record, active.bytes), /Invalid vault identity/);
 });
 
 test('repeated keep-both imports recognize an identical conflict copy', () => {
@@ -52,11 +51,12 @@ test('replace updates the selected ID even when a separate identical copy exists
 test('an identical backup does not consume history, change revision or publish', async () => {
   await vault.initializeVault(PASS); await vault.storeCredential(entry('a'));
   const data = { entries: await vault.listCredentials() };
-  const before = await storage.readLocalVaultRecordRaw(); const history = await storage.readRecoveryRecords();
+  const before = await storage.readLocalVaultRecordRaw(); const history = await storage.readHistoryRecord();
   const preview = await backup.previewBackup(data);
   assert.equal((await backup.commitBackup({ data, token: preview.token })).count, 0);
   assert.deepEqual(await storage.readLocalVaultRecordRaw(), before);
-  assert.deepEqual(await storage.readRecoveryRecords(), history);
+  assert.deepEqual(await storage.readHistoryRecord(), history);
+  assert.equal(await storage.readLastChange(), null);
 });
 
 test('expired and locked backup reviews cannot change the vault', async () => {
@@ -100,39 +100,18 @@ test('invalid import policies, duplicate IDs and capacity overflow leave local d
   assert.deepEqual(await storage.readLocalVaultRecordRaw(), before);
 });
 
-test('recovery rejects a wrong historical password and a changed destination without side effects', async () => {
-  await vault.initializeVault(PASS); await vault.storeCredential(entry('a'));
-  const snapshot = (await checkpoints.checkpointStatus())[0];
-  const before = await storage.readLocalVaultRecordRaw(); const history = await storage.readRecoveryRecords();
-  const review = await checkpoints.previewCheckpoint(snapshot.id, 'vault', 'advanced-test');
-  await assert.rejects(async () => checkpoints.unlockCheckpoint(snapshot.id, 'wrong', before.revision));
-  await assert.rejects(checkpoints.unlockCheckpoint(snapshot.id, PASS, 'outdated'), /changed/);
-  assert.deepEqual(await storage.readLocalVaultRecordRaw(), before);
-  assert.deepEqual(await storage.readRecoveryRecords(), history);
-  assert.equal(areas.local.localRestorePending, undefined);
-  // A review made before the destination changed cannot restore over it.
-  await vault.storeCredential(entry('b'));
-  const changed = await storage.readLocalVaultRecordRaw();
-  await assert.rejects(checkpoints.recoverCheckpoint(review.token, undefined, 'advanced-test'), /vault changed/);
-  assert.deepEqual(await storage.readLocalVaultRecordRaw(), changed);
-  assert.equal(areas.local.localRestorePending, undefined);
-});
-
-test('a failed recovery transaction preserves the old vault and reconciles', async () => {
-  await vault.initializeVault(PASS);
-  const before = await storage.readLocalVaultRecordRaw();
-  const { bytes } = await crypt.decryptRecord(before, PASS);
-  const next = { record: await crypt.encryptEntries(before, [entry('restored')], bytes), bytes };
+test('a failed write while creating a vault from a backup leaves no vault and reconciles', async () => {
+  const next = await crypt.createRecord([entry('restored')], PASS);
   const { IDBObjectStore } = await import('fake-indexeddb'); const original = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (...args) {
     const request = original.apply(this, args);
     if (args[1] === 'securepassVault') request.addEventListener('success', () => this.transaction.abort());
     return request;
   };
-  try { await assert.rejects(recovery.commitLocalRecovery(next, [entry('restored')], before, session.generation()), /aborted/); }
+  try { await assert.rejects(recovery.commitLocalRecovery(next, [entry('restored')], session.generation()), /aborted/); }
   finally { IDBObjectStore.prototype.put = original; }
   await recovery.reconcileLocalRecovery();
-  assert.deepEqual(await storage.readLocalVaultRecordRaw(), before);
+  assert.equal(await storage.readLocalVaultRecordRaw(), null);
   assert.equal(areas.local.localRestorePending, undefined);
 });
 

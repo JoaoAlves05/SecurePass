@@ -6,12 +6,10 @@ import { historyItems, fillStorage } from './helpers/history.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js');
 const requests = await import('../src/autofill/requests.js');
-const checkpoints = await import('../src/vault/checkpoints.js');
 const backup = await import('../src/vault/backupService.js');
 const storage = await import('../src/utils/storage.js');
 const { vaultHandlers } = await import('../src/messageHandlers/vaultHandlers.js');
 const PASS = 'Disposable paths master 123!';
-const OWNER = 'history-paths-test';
 const origin = 'https://fictional.example';
 const sender = { id: chrome.runtime.id, tab: { id: 1 }, documentId: 'original-doc', frameId: 0, url: `${origin}/login`, origin };
 const entry = (id, password = `Fictional ${id} secret`) => ({ id, site: origin, username: id, password, notes: `Private note ${id}` });
@@ -73,38 +71,6 @@ test('a vault created from a backup does not inherit a leftover history', async 
   assert.equal(await storage.readHistoryRecord(), null);
 });
 
-const restore = async (checkpointId, mode, entryId) => {
-  const preview = await checkpoints.previewCheckpoint(checkpointId, mode, OWNER);
-  return checkpoints.recoverCheckpoint(preview.token, entryId, OWNER);
-};
-// The newest checkpoint holds the state before the last change.
-const latest = async () => (await checkpoints.checkpointStatus())[0].id;
-
-test('restoring one account from a checkpoint keeps the version it replaces', async () => {
-  await vault.storeCredential(entry('a'));
-  await vault.updateCredential('a', { password: 'second' });
-  await restore(await latest(), 'entry', 'a');
-  assert.deepEqual(await kept(), [['a', 'Fictional a secret'], ['a', 'second']]);
-});
-
-test('restoring a deleted account from a checkpoint replaces nothing', async () => {
-  await vault.storeCredential(entry('a'));
-  await vault.deleteCredential('a');
-  await restore(await latest(), 'entry', 'a');
-  assert.deepEqual(await kept(), [['a', 'Fictional a secret']]);
-});
-
-test('restoring the whole vault keeps every account it changes or removes', async () => {
-  await vault.storeCredential(entry('a')); await vault.storeCredential(entry('b'));
-  const before = await latest(); // holds only "a"
-  await vault.updateCredential('a', { password: 'second' });
-  const target = (await checkpoints.checkpointStatus())[1].id;
-  assert.equal(target, before);
-  await restore(target, 'vault');
-  assert.deepEqual((await vault.listCredentials()).map(e => [e.id, e.password]), [['a', 'Fictional a secret']]);
-  assert.deepEqual((await kept()).slice(1).sort(), [['a', 'second'], ['b', 'Fictional b secret']]);
-});
-
 test('each of these says when the previous version could not be kept', async () => {
   await vault.storeCredential(entry('a')); await vault.updateCredential('a', { password: 'second' });
   const history = await storage.readHistoryRecord();
@@ -112,9 +78,6 @@ test('each of these says when the previous version could not be kept', async () 
   try {
     assert.equal((await saveFromSite({ username: 'a', password: 'third' }, { saveAction: 'update', credentialId: 'a' })).historyWarning, 'not-recorded');
     assert.equal((await importEntries([entry('a', 'fourth')], 'replace')).historyWarning, 'not-recorded');
-    assert.equal((await restore(await latest(), 'entry', 'a')).historyWarning, 'not-recorded');
-    await vault.updateCredential('a', { password: 'fifth' });
-    assert.equal((await restore(await latest(), 'vault')).historyWarning, 'not-recorded');
   } finally { free(); }
   assert.deepEqual(await storage.readHistoryRecord(), history);
 });

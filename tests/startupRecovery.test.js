@@ -13,7 +13,7 @@ chrome.action = { setBadgeText: async () => {} };
 
 const vault = await import('../src/cryptoVault.js');
 const storage = await import('../src/utils/storage.js');
-const { decryptRecord, encryptEntries } = await import('../src/vault/crypto.js');
+const { createRecord } = await import('../src/vault/crypto.js');
 const session = await import('../src/vault/session.js');
 const { commitLocalRecovery, wipeDevice } = await import('../src/vault/recovery.js');
 const PASS = 'Fictional startup recovery master 123!';
@@ -26,22 +26,32 @@ async function startWorker() {
 }
 beforeEach(async () => { await vault.lockVault(); resetStorage(); await vault.initializeVault(PASS); });
 
-test('a restore interrupted after the vault was written is finished at worker startup', async () => {
-  const before = await storage.readLocalVaultRecordRaw();
-  areas.local.securepassBiometric = { version: 2, keyEpoch: before.keyEpoch };
-  const { bytes } = await decryptRecord(before, PASS);
-  const next = { record: await encryptEntries(before, [entry('restored')], bytes), bytes };
+test('a setup from a backup interrupted after the vault was written is finished at worker startup', async () => {
+  const db = await storage.getDB();
+  await new Promise(resolve => { const tx = db.transaction('vault', 'readwrite'); tx.objectStore('vault').delete('securepassVault'); tx.oncomplete = resolve; });
+  db.close();
+  await vault.lockVault();
+  areas.local.securepassBiometric = { version: 2 };
+  const next = await createRecord([entry('restored')], PASS);
   const remove = chrome.storage.local.remove;
   chrome.storage.local.remove = () => { throw new Error('Worker stopped'); };
-  try { await assert.rejects(commitLocalRecovery(next, [entry('restored')], before, session.generation()), /Worker stopped/); }
+  try { await assert.rejects(commitLocalRecovery(next, [entry('restored')], session.generation()), /Worker stopped/); }
   finally { chrome.storage.local.remove = remove; }
   assert.ok(areas.local.localRestorePending);
   await startWorker();
   assert.equal(areas.local.localRestorePending, undefined);
-  assert.equal(areas.local.securepassBiometric.keyEpoch, before.keyEpoch, 'the key is unchanged, so biometric setup stays');
+  assert.equal(areas.local.securepassBiometric, undefined, 'biometric setup of an earlier vault is removed');
   await vault.lockVault();
   await vault.unlockVault(PASS);
   assert.deepEqual((await vault.listCredentials()).map(item => item.id), ['restored']);
+});
+
+test('a marker left by an earlier version still keeps biometric setup of the same key', async () => {
+  areas.local.securepassBiometric = { version: 2 };
+  areas.local.localRestorePending = { revision: 'earlier', preserveBiometric: true };
+  await startWorker();
+  assert.equal(areas.local.localRestorePending, undefined);
+  assert.deepEqual(areas.local.securepassBiometric, { version: 2 });
 });
 
 test('an interrupted erasure stays pending after startup until the user repeats it', async () => {

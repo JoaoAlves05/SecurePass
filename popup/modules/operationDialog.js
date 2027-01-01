@@ -9,11 +9,10 @@ export function cancelOperation() {
   pending.dialog.removeAttribute('aria-busy');
   pending.dialog.close(); pending.resolve(null);
 }
-export function requestOperation({ title, description, fields = [], details = [], changes = [], changesLabel = 'Checkpoint differences', layout, notice, confirmLabel = 'Continue', busyLabel = 'Working…', failureMessage, danger = false, cancelOnLock = false, worksLocked = false, acknowledge = false, action, submit }) {
+export function requestOperation({ title, description, fields = [], details = [], layout, notice, confirmLabel = 'Continue', busyLabel = 'Working…', failureMessage, danger = false, cancelOnLock = false, worksLocked = false, acknowledge = false, action, submit }) {
   if (active) return Promise.reject(new Error('Finish or cancel the current operation first.'));
   const dialog = document.getElementById('operationDialog');
-  dialog.classList.toggle('checkpoint-operation', layout === 'checkpoint');
-  dialog.classList.toggle('recovery-operation', ['checkpoint', 'recovery'].includes(layout));
+  dialog.classList.toggle('recovery-operation', layout === 'recovery');
   const form = dialog.querySelector('form'); const body = document.getElementById('operationFields');
   document.getElementById('operationTitle').textContent = title;
   document.getElementById('operationDescription').textContent = description;
@@ -29,14 +28,6 @@ export function requestOperation({ title, description, fields = [], details = []
   document.getElementById('operationNoticeText').textContent = notice?.text || '';
   const error = document.getElementById('operationError'); error.textContent = ''; error.hidden = true;
   body.replaceChildren();
-  if (changes.length) {
-    const list = document.createElement('ul'); list.className = 'checkpoint-review-changes'; list.setAttribute('aria-label', changesLabel);
-    for (const change of changes) {
-      const item = document.createElement('li'); const title = document.createElement('strong'); const text = document.createElement('span');
-      title.textContent = change.title; text.textContent = change.text; item.append(title, text); list.append(item);
-    }
-    body.append(list);
-  }
   const passwords = [];
   for (const field of fields) {
     const group = document.createElement('div'); group.className = 'operation-field';

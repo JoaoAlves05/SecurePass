@@ -5,7 +5,7 @@ import { fixture, MASTER, PREVIOUS, BACKUP, NEXT } from './helpers/compat.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js');
 const storage = await import('../src/utils/storage.js');
-const checkpoints = await import('../src/vault/checkpoints.js');
+const { putCheckpoints, storedCheckpoints } = await import('./helpers/checkpoints.js');
 const { previewBackup, commitBackup } = await import('../src/vault/backupService.js');
 const { decryptRecord } = await import('../src/vault/crypto.js');
 const { UNSUPPORTED_FORMAT } = await import('../src/vault/format.js');
@@ -14,7 +14,8 @@ beforeEach(async () => { await vault.lockVault(); resetStorage(); });
 
 // Puts a frozen profile in IndexedDB exactly as stored, without going through any conversion.
 async function install({ record, recovery }) {
-  await storage.writeLocalVaultRecordRaw(record, undefined, { recoveryRecords: recovery || [] });
+  await storage.writeLocalVaultRecordRaw(record, undefined);
+  if (recovery) await putCheckpoints(recovery);
 }
 const stored = () => storage.readLocalVaultRecordRaw();
 const ids = entries => entries.map(entry => entry.id).sort();
@@ -78,47 +79,43 @@ test('v2-vault.json: deletion and restore history survive an edit and a password
   await assert.rejects(vault.storeCredential({ ...added, id: 'removed' }), /deleted/);
 });
 
-async function preview(id, mode) {
-  return checkpoints.previewCheckpoint(id, mode, 'compat-test');
-}
-
-test('v2-checkpoints.json: a checkpoint can restore one entry and then the whole vault', async () => {
-  await install(await fixture('v2-checkpoints.json'));
+test('v2-checkpoints.json: the vault opens unchanged and only then are the checkpoints deleted', async () => {
+  const data = await fixture('v2-checkpoints.json');
+  await install(data);
+  assert.equal((await storedCheckpoints()).length, data.recovery.length);
   await vault.unlockVault(MASTER);
-  const [current] = await checkpoints.checkpointStatus();
-  const one = await preview(current.id, 'entry');
-  await checkpoints.recoverCheckpoint(one.token, 'gone', 'compat-test');
-  assert.deepEqual(ids(await vault.listCredentials()), ['alpha', 'gone', 'unicode']);
+  assert.deepEqual(await stored(), data.record);
+  assert.deepEqual(ids(await vault.listCredentials()), ids((await payload(MASTER)).entries));
   assert.equal(secrets(await vault.listCredentials()).alpha, 'Fictional alpha secret 1!');
-  const target = (await checkpoints.checkpointStatus()).find(item => item.id === current.id);
-  const whole = await preview(target.id, 'vault');
-  await checkpoints.recoverCheckpoint(whole.token, undefined, 'compat-test');
-  assert.equal(secrets(await vault.listCredentials()).alpha, 'Fictional earlier secret 1!');
+  assert.deepEqual(await storedCheckpoints(), []);
+  assert.equal(await storage.readHistoryRecord(), null, 'nothing is copied out of them');
+  assert.equal((await vault.vaultStatus()).checkpointsRemoved, true);
+  await vault.dismissCheckpointNotice();
+  await putCheckpoints(data.recovery);
+  await vault.lockVault(); await vault.unlockVault(MASTER);
+  assert.deepEqual(await storedCheckpoints(), []);
+  assert.equal((await vault.vaultStatus()).checkpointsRemoved, undefined, 'the notice is shown once');
 });
 
-test('v2-checkpoints.json: an older-password checkpoint blocks rotation until it is unlocked', async () => {
+test('v2-checkpoints.json: a vault that does not open keeps its checkpoints', async () => {
+  const data = await fixture('v2-checkpoints.json');
+  await install(data);
+  await assert.rejects(vault.unlockVault(NEXT), /Invalid master password/);
+  assert.deepEqual(await storedCheckpoints(), data.recovery);
+  const damaged = { ...data.record, data: { ...data.record.data, ciphertext: data.record.data.ciphertext.slice(0, -8) + 'AAAAAAA=' } };
+  await storage.writeLocalVaultRecordRaw(damaged, data.record.revision);
+  await assert.rejects(vault.unlockVault(MASTER));
+  assert.deepEqual(await storedCheckpoints(), data.recovery);
+  assert.equal((await vault.vaultStatus()).checkpointsRemoved, undefined);
+});
+
+test('v2-checkpoints.json: an older-password checkpoint no longer blocks a password change', async () => {
   await install(await fixture('v2-checkpoints.json'));
   await vault.unlockVault(MASTER);
-  const older = (await checkpoints.checkpointStatus()).find(item => item.needsPassword);
-  assert.ok(older);
-  const before = await stored();
-  await assert.rejects(vault.changeMasterPassword(MASTER, NEXT), /older checkpoint needs its previous password/);
-  assert.deepEqual(await stored(), before);
-  await checkpoints.unlockCheckpoint(older.id, PREVIOUS, before.revision);
   await vault.changeMasterPassword(MASTER, NEXT);
   await vault.lockVault();
   await vault.unlockVault(NEXT);
-  const rotated = await checkpoints.checkpointStatus();
-  assert.equal(rotated.some(item => item.needsPassword), false);
-});
-
-test('v2-checkpoints.json: a saved version restores the whole vault', async () => {
-  await install(await fixture('v2-checkpoints.json'));
-  await vault.unlockVault(MASTER);
-  const [first] = await checkpoints.checkpointStatus();
-  const whole = await checkpoints.previewCheckpoint(first.id, 'vault', 'compat-test');
-  await checkpoints.recoverCheckpoint(whole.token, undefined, 'compat-test');
-  assert.deepEqual(ids(await vault.listCredentials()), ['alpha', 'gone', 'unicode']);
+  assert.equal(secrets(await vault.listCredentials()).alpha, 'Fictional alpha secret 1!');
 });
 
 for (const [name, password] of [['backup-encrypted.json', BACKUP], ['backup-plain.json', undefined]]) {
@@ -161,22 +158,19 @@ for (const [name, record] of [['legacy-vault.json', data => data], ['v3-vault.js
     const other = await fixture('v2-vault.json');
     await assert.rejects(storage.writeLocalVaultRecordRaw(other.record, undefined), refused);
     assert.deepEqual(await stored(), original);
-    assert.deepEqual(await storage.readRecoveryRecords(), []);
+    assert.deepEqual(await storedCheckpoints(), []);
     assert.equal(areas.local.localRestorePending, undefined);
   });
 
-  test(`${name}: kept as a checkpoint it can only be removed`, async () => {
+  test(`${name}: left behind as a checkpoint it is deleted when the current vault opens`, async () => {
     const original = record(await fixture(name));
     await vault.initializeVault(MASTER);
     const active = await stored();
-    await storage.writeLocalVaultRecordRaw(active, active.revision, { historyOnly: true, recoveryRecords: [original] });
-    const [item] = await checkpoints.checkpointStatus();
-    assert.equal(item.unsupported, true);
-    assert.equal(item.needsPassword, undefined);
-    await assert.rejects(preview(item.id, 'vault'), new RegExp(UNSUPPORTED_FORMAT));
-    await assert.rejects(vault.changeMasterPassword(MASTER, NEXT), /format SecurePass does not open/);
+    await putCheckpoints([original]);
+    await vault.lockVault();
+    await vault.unlockVault(MASTER);
     assert.deepEqual(await stored(), active);
-    await checkpoints.removeCheckpoints(MASTER, active.revision, item.id);
+    assert.deepEqual(await storedCheckpoints(), []);
     await vault.changeMasterPassword(MASTER, NEXT);
   });
 }

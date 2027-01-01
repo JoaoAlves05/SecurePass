@@ -2,7 +2,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { installChrome, resetStorage, areas } from './helpers/chrome.js';
-import { historyItems, fillStorage } from './helpers/history.js';
+import { historyItems, fillStorage, fullUntilDeleted } from './helpers/history.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js');
 const storage = await import('../src/utils/storage.js');
@@ -176,19 +176,12 @@ test('an ordinary change with no room gives up the point before it gives up Hist
   await vault.updateCredential('a', { password: 'second' });
   await clearVault(); await vault.storeCredential(entry('c'));
   const history = await storage.readHistoryRecord();
-  const { IDBObjectStore } = await import('fake-indexeddb');
-  const original = IDBObjectStore.prototype.put;
-  // No new history fits while the point is still stored.
-  IDBObjectStore.prototype.put = function (value, key) {
-    if (key === 'accountHistory' || (key === 'securepassVault' && held)) throw new DOMException('Full.', 'QuotaExceededError');
-    return original.apply(this, arguments);
-  };
-  const remove = IDBObjectStore.prototype.delete;
-  let held = true;
-  IDBObjectStore.prototype.delete = function (key) { if (key === 'lastLargeChange') held = false; return remove.apply(this, arguments); };
+  // The history already stored fits; the new version and the point do not.
+  const free = await fullUntilDeleted('lastLargeChange');
+  const unfill = await fillStorage('accountHistory');
   const report = {};
   try { await vault.updateCredential('c', { password: 'second' }, report); }
-  finally { IDBObjectStore.prototype.put = original; IDBObjectStore.prototype.delete = remove; }
+  finally { unfill(); free(); }
   assert.equal(report.historyWarning, 'not-recorded-undo-dropped');
   assert.equal(await storage.readLastChange(), null);
   assert.deepEqual(await storage.readHistoryRecord(), history);

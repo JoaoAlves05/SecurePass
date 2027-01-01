@@ -15,11 +15,15 @@ beforeEach(async () => {
   await vault.storeCredential(entry('a')); await vault.storeCredential(entry('b'));
   await vault.updateCredential('a', { password: 'second' });
   await vault.deleteCredential('b');
+  // An import that only adds gives a point to re-encrypt and leaves the history with two versions.
+  const backup = await import('../src/vault/backupService.js');
+  const data = { entries: [entry('c')] };
+  await backup.commitBackup({ data, token: (await backup.previewBackup(data)).token });
 });
 
 const everything = async () => ({
   record: await storage.readLocalVaultRecordRaw(),
-  checkpoints: await storage.readRecoveryRecords(),
+  point: await storage.readLastChange(),
   history: await storage.readHistoryRecord()
 });
 async function assertUntouched(before) {
@@ -29,15 +33,15 @@ async function assertUntouched(before) {
   assert.equal((await historyItems()).length, 2);
 }
 
-test('rotation re-encrypts the vault, the checkpoints and the history together', async () => {
+test('rotation re-encrypts the vault, the point and the history together', async () => {
   const before = await everything();
   const items = await historyItems();
   await vault.changeMasterPassword(PASS, NEXT);
   const after = await everything();
   assert.notEqual(after.history.keyEpoch, before.history.keyEpoch);
   assert.equal(after.history.keyEpoch, after.record.keyEpoch);
-  assert.equal(after.checkpoints.length, before.checkpoints.length);
-  assert.ok(after.checkpoints.every(item => item.keyEpoch === after.record.keyEpoch));
+  assert.equal(after.point.record.revision, before.point.record.revision);
+  assert.equal(after.point.record.keyEpoch, after.record.keyEpoch);
   await vault.lockVault();
   await assert.rejects(vault.unlockVault(PASS));
   await vault.unlockVault(NEXT);
@@ -73,7 +77,7 @@ for (const operation of ['encrypt', 'decrypt']) {
   });
 }
 
-for (const key of ['recovery', 'accountHistory', 'securepassVault']) {
+for (const key of ['lastLargeChange', 'accountHistory', 'securepassVault']) {
   test(`a failed write of ${key} changes nothing`, async () => {
     const before = await everything();
     const original = IDBObjectStore.prototype.put;

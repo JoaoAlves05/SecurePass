@@ -46,7 +46,7 @@ export async function commitVault(record, expected, { before, after, bytes, poin
   }
   const recorded = history !== undefined;
   // Room is made in this order: the new versions, then the point, and the history only at the end.
-  const everything = [{ history: null, lastChange: null, recoveryRecords: [] }, 'cleared'];
+  const everything = [{ history: null, lastChange: null }, 'cleared'];
   if (point) return commitFirst(record, expected, [
     [{ history, lastChange: point }, unreadable],
     [{ history, lastChange: null }, 'no-undo'],

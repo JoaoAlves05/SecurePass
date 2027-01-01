@@ -1,14 +1,14 @@
 // Public vault service. Only background handlers call mutations; UI and content use messages.
-import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, readRecoveryRecords, readHistoryRecord, readLastChange } from './utils/storage.js';
+import { getStorage, setStorage, removeStorage, readLocalVaultRecordRaw, readHistoryRecord, readLastChange, deleteCheckpoints } from './utils/storage.js';
 import { openHistory, sealHistory } from './vault/historyRecord.js';
 import { validateEntry, validateImportData, validateMaster, MAX_ENTRIES, MAX_VAULT_BYTES } from './validation.js';
-import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, protectCheckpoint, restorePayload, validateRecord } from './vault/crypto.js';
+import { createRecord, decryptRecord, decryptWithKey, decryptPayloadWithKey, encryptEntries, reprotectRecord, restorePayload, validateRecord } from './vault/crypto.js';
 import { formatProblem } from './vault/format.js';
 import { withVaultOperation as operation } from './vault/queue.js';
 import { loadRecord, commitRecord, commitVault, commitUndo, assertCurrent } from './vault/repository.js';
 import * as session from './vault/session.js';
 import { createPoint, openPoint, openPointContents, sealPoint, undoPlan, expired, expiresAt, LAST_CHANGE_UNREADABLE } from './vault/lastChange.js';
-import { afterOpen } from './vault/housekeeping.js';
+import { afterOpen, CHECKPOINT_NOTICE } from './vault/housekeeping.js';
 import { summarize, versionsOf, changedFields, wouldDuplicate, HISTORY_LIMIT_BYTES } from './vault/accountHistory.js';
 import { HISTORY_UNREADABLE } from './historyWarnings.js';
 import { issueMasterAuthorization, consumeMasterAuthorization } from './vault/masterAuthorization.js';
@@ -22,8 +22,11 @@ export const assertVaultGeneration = session.assertGeneration;
 export async function vaultStatus() {
   const record = await readLocalVaultRecordRaw();
   const problem = record ? formatProblem(record) : null;
-  return { initialized: Boolean(record), unsupported: Boolean(problem), formatMessage: problem || undefined, unlocked: record && !problem ? await session.sessionStatus(record) : false, revision: record?.revision, erasurePending: (await getStorage('local', 'localRestorePending')).localRestorePending?.operation === 'erase' };
+  const notice = (await getStorage('local', CHECKPOINT_NOTICE))[CHECKPOINT_NOTICE] === 'pending';
+  return { ...(notice && { checkpointsRemoved: true }), initialized: Boolean(record), unsupported: Boolean(problem), formatMessage: problem || undefined, unlocked: record && !problem ? await session.sessionStatus(record) : false, revision: record?.revision, erasurePending: (await getStorage('local', 'localRestorePending')).localRestorePending?.operation === 'erase' };
 }
+
+export const dismissCheckpointNotice = () => setStorage('local', { [CHECKPOINT_NOTICE]: 'seen' });
 
 export function initializeVault(passphrase) {
   validateMaster(passphrase, true);
@@ -31,6 +34,7 @@ export function initializeVault(passphrase) {
     if (await loadRecord()) return false;
     const { record, bytes } = await createRecord([], passphrase);
     session.assertGeneration(epoch);
+    await deleteCheckpoints();
     await commitRecord(record, null, { history: null, lastChange: null });
     await session.activate(record, [], bytes, epoch, { authenticated: true });
     return true;
@@ -293,6 +297,19 @@ export function restoreAccountVersion(accountId, versionId, expectedRevision, { 
   });
 }
 
+// "Clear history": the account history and the Undo go. Neither is opened, so what cannot be read
+// can always be cleared.
+export function clearHistory(passphrase, expectedRevision) {
+  validateMaster(passphrase);
+  return operation(async epoch => {
+    const state = await requireVault();
+    if (state.record.revision !== expectedRevision) throw new Error('Vault changed. Review the history again.');
+    await decryptRecord(state.record, passphrase);
+    session.assertGeneration(epoch);
+    await commitRecord(state.record, state.record.revision, { historyOnly: true, history: null, lastChange: null });
+  });
+}
+
 export async function listCredentials() {
   try { return (await requireVault()).entries; } catch (error) {
     if (error.message === 'Vault is locked') return [];
@@ -325,13 +342,6 @@ export function changeMasterPasswordAuthorized(authorization, newPassphrase, own
 }
 
 async function rotateMasterPassword(state, newPassphrase, epoch) {
-  const history = await readRecoveryRecords();
-  const contents = [];
-  if (history.some(formatProblem)) throw new Error('A checkpoint is in a format SecurePass does not open. Remove it in Backups & recovery before changing your master password. No password was changed.');
-  for (const checkpoint of history) {
-    try { contents.push(await decryptPayloadWithKey(checkpoint, state.bytes)); }
-    catch { throw new Error('An older checkpoint needs its previous password or is damaged. Review it in Backups & recovery before changing your master password. No password was changed.'); }
-  }
   // The account history is opened before anything is derived: if it cannot be, nothing changes.
   const stored = await readHistoryRecord();
   let versions;
@@ -346,13 +356,11 @@ async function rotateMasterPassword(state, newPassphrase, epoch) {
   } catch { throw new Error(`${LAST_CHANGE_UNREADABLE} No password was changed.`); }
   const historyState = await decryptPayloadWithKey(state.record, state.bytes);
   const rotated = await createRecord(state.entries, newPassphrase, { vaultId: state.record.vaultId, parents: [state.record.revision, ...state.record.parents], history: historyState });
-  const protectedHistory = [];
-  for (let i = 0; i < history.length; i++) protectedHistory.push(await protectCheckpoint(history[i], contents[i].entries, rotated.record, rotated.bytes, contents[i]));
   const resealed = versions ? await sealHistory(versions, rotated.record, rotated.bytes) : undefined;
-  const movedPoint = point && await sealPoint(await protectCheckpoint(point.record, pointContents.entries, rotated.record, rotated.bytes, pointContents), point.meta, rotated.record, rotated.bytes);
+  const movedPoint = point && await sealPoint(await reprotectRecord(point.record, pointContents.entries, rotated.record, rotated.bytes, pointContents), point.meta, rotated.record, rotated.bytes);
   session.assertGeneration(epoch);
   try {
-    await commitRecord(rotated.record, state.record.revision, { recoveryRecords: protectedHistory, expectedRecoveryRecords: history, history: resealed, lastChange: movedPoint });
+    await commitRecord(rotated.record, state.record.revision, { history: resealed, lastChange: movedPoint });
   } catch (error) {
     if (error?.name !== 'QuotaExceededError') throw error;
     throw new Error('There is not enough storage space to re-encrypt your vault and History. Use Clear history in Backups & recovery and try again. No password was changed.');

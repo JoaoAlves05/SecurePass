@@ -2,6 +2,7 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { IDBObjectStore } from 'fake-indexeddb';
 import { installChrome, resetStorage, areas, failWhen } from './helpers/chrome.js';
+import { historyItems } from './helpers/history.js';
 installChrome();
 const vault = await import('../src/cryptoVault.js');
 const candidates = await import('../src/autofill/candidates.js');
@@ -77,7 +78,7 @@ test('explicit update preserves notes, ID and creation time and retains the prev
   const details = await requests.requestDetails(request, request.owner); assert.equal(details.saveMode, 'update');
   await requests.completeRequest(await payload(request, { saveAction: 'update', credentialId: original.id }), request.owner);
   const [saved] = await vault.listCredentials(); assert.equal(saved.password, ' Fictional changed <> password '); assert.equal(saved.notes, original.notes); assert.equal(saved.id, original.id); assert.equal(saved.createdAt, original.createdAt);
-  assert.ok((await storage.readRecoveryRecords()).length > 0);
+  assert.deepEqual((await historyItems()).map(item => item.entry.password), [entry().password]);
 });
 test('save cannot overwrite a cross-origin account, skip a target or use stale destination revision', async () => {
   await vault.initializeVault(PASS); await vault.storeCredential(entry());

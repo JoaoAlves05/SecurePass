@@ -125,7 +125,8 @@ try {
 
   await openBackups();
   await popup.waitForFunction(() => document.querySelector('#historyStatus').textContent.startsWith('Nothing here yet.'));
-  assert.equal(await popup.locator('#wholeVault').getAttribute('open'), null, 'Whole vault starts closed.');
+  assert.equal(await popup.locator('#lastChange').isVisible(), false);
+  assert.equal(await popup.locator('#checkpointNotice').isVisible(), false);
 
   // Delete an account, edit others fifty times, then get it back through the screen.
   const original = { site: 'https://bank.example', username: 'ana', password: 'Fictional bank login', notes: 'Fictional branch 12' };
@@ -248,14 +249,6 @@ try {
   await confirmRestore();
   assert.equal((await accounts()).filter(item => item.site === 'https://shop.example').length, 2);
 
-  // The whole-vault checkpoints are read only when the section is opened.
-  await openBackups();
-  assert.equal(await popup.locator('#snapshotList article').count(), 0);
-  await popup.locator('#wholeVault > summary').click();
-  await popup.locator('#snapshotList article').first().waitFor();
-  await popup.locator('#wholeVault').scrollIntoViewIfNeeded();
-  await capture('history-whole-vault');
-
   // A clear can be undone from the screen, and only what came after it is kept.
   const beforeClear = await accounts();
   await send(popup, 'CLEAR_VAULT_ENTRIES', { passphrase: PASS });
@@ -306,15 +299,12 @@ try {
   // Locking takes every account name off the screen.
   await send(popup, 'LOCK_VAULT');
   await popup.waitForFunction(() => document.querySelector('#historyStatus').textContent === 'Unlock your vault to see History.');
-  assert.equal(await popup.locator('#historyList .history-item, #historyVersions > *, #snapshotList > *').count(), 0);
+  assert.equal(await popup.locator('#historyList .history-item, #historyVersions > *').count(), 0);
   assert.equal(await popup.locator('#historyAccountTitle').textContent(), '');
   await capture('history-locked');
 
-  // A history that cannot be read, with no checkpoint left, is cleared from the screen.
+  // A history that cannot be read is cleared from the screen.
   await send(popup, 'UNLOCK_VAULT', { passphrase: PASS });
-  for (const point of (await send(popup, 'RECOVERY_ARCHIVE_STATUS')).snapshots) {
-    await send(popup, 'REMOVE_CHECKPOINTS', { passphrase: PASS, id: point.id, expectedRevision: (await send(popup, 'VAULT_STATUS')).status.revision });
-  }
   const storedHistory = () => popup.evaluate(async () => Boolean(await (await import('../src/utils/storage.js')).readHistoryRecord()));
   await popup.evaluate(async () => {
     const storage = await import('../src/utils/storage.js');
@@ -327,10 +317,10 @@ try {
   await popup.waitForFunction(() => document.querySelector('#historyStatus').textContent.includes('History can’t be read'));
   assert.equal(await popup.locator('#historyList .history-item').count(), 0);
   await capture('history-unreadable');
-  await popup.locator('#clearCheckpointHistory').click();
+  await popup.locator('#clearHistory').click();
   await popup.locator('#operationDialog').waitFor({ state: 'visible' });
   assert.equal(await popup.locator('#operationTitle').textContent(), 'Clear history');
-  assert.match(await popup.locator('#operationDescription').textContent(), /History, the Undo of the last large change and all saved checkpoints/);
+  assert.match(await popup.locator('#operationDescription').textContent(), /History and the Undo of the last large change/);
   await popup.locator('#operation-password').fill(PASS);
   await capture('history-clear');
   await confirmRestore();
@@ -340,6 +330,25 @@ try {
     send(popup, 'CHANGE_MASTER_PASSWORD', { authorization, newPassphrase: `${PASS} next`, clientId: '00000000-0000-4000-8000-000000000001' }));
   await send(popup, 'LOCK_VAULT');
   await send(popup, 'UNLOCK_VAULT', { passphrase: `${PASS} next` });
+  // Checkpoints left by an earlier version go when the vault opens, and that is said once.
+  await send(popup, 'LOCK_VAULT');
+  await popup.evaluate(async () => {
+    const db = await (await import('../src/utils/storage.js')).getDB();
+    await new Promise(resolve => { const tx = db.transaction('vault', 'readwrite'); tx.objectStore('vault').put([{ revision: 'left-over' }], 'recovery'); tx.oncomplete = resolve; });
+    db.close();
+  });
+  await popup.reload();
+  await popup.locator('#tab-vault').click();
+  await popup.locator('#vaultPassphrase').fill(`${PASS} next`);
+  await popup.locator('#vaultPassphrase').press('Enter');
+  await popup.locator('#checkpointNotice').waitFor({ state: 'visible' });
+  await capture('checkpoint-notice');
+  await popup.locator('#dismissCheckpointNotice').click();
+  await popup.locator('#checkpointNotice').waitFor({ state: 'hidden' });
+  await popup.reload();
+  await popup.locator('#passwordInput').waitFor({ state: 'attached' });
+  assert.equal(await popup.locator('#checkpointNotice').isVisible(), false);
+
   // Something to show again.
   await add('https://bank.example', 'ana', 'Fictional bank login');
   await send(popup, 'DELETE_CREDENTIAL', { id: (await accounts()).find(item => item.site === 'https://bank.example').id });

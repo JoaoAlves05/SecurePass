@@ -29,6 +29,15 @@ async function initialise() {
   applyTheme(state.settings.theme); watchSystemTheme(() => state.settings.theme);
   document.addEventListener('vault-entries-changed', renderEntries);
   attachCandidateListeners(); attachUIListeners(); attachVaultUnlockListeners(); attachGeneratorListeners(); attachTesterListeners(); attachSettingsListeners(); attachBiometricListeners(); attachDataListeners(); attachManagementListeners(); attachSettingsNavigation(); attachMasterPasswordListeners();
+  $('dismissCheckpointNotice').addEventListener('click', async () => {
+    if ((await sendMessage('DISMISS_CHECKPOINT_NOTICE')).ok) $('checkpointNotice').hidden = true;
+  });
+  // Unlocking is what removes them, so the notice is looked up whenever the vault opens.
+  document.addEventListener('vault-ui-state', async () => {
+    if (!state.vaultUnlocked) return;
+    const answer = await sendMessage('VAULT_STATUS');
+    if (answer.ok) $('checkpointNotice').hidden = !answer.status.checkpointsRemoved;
+  });
   $('addEntry').addEventListener('click', () => openEntryModal());
   $('lockVault').addEventListener('click', () => lockVault(true));
   $('vaultSearch').addEventListener('input', event => { state.filter = event.target.value; renderEntries(); resetInactivityTimer(); });
