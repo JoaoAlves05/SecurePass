@@ -401,8 +401,8 @@ try {
   await page.locator('#openSettings').click();
   await section(page, 'backupsSection');
   const [managementTab] = await Promise.all([context.waitForEvent('page'), page.locator('#openManagement').click()]);
-  await managementTab.waitForLoadState('domcontentloaded');
-  assert.match(managementTab.url(), /\?manage=1#backupsSection$/);
+  // A new tab starts on an empty page, so wait for its address before reading anything.
+  await managementTab.waitForURL(/\?manage=1#backupsSection$/);
   await managementTab.locator('#backupsSection').waitFor({ state: 'visible' });
   await layouts(managementTab);
   await managementTab.setViewportSize({ width: 1060, height: 900 });
