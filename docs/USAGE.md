@@ -55,13 +55,10 @@ If an account in the backup differs from the one in your vault, the import asks 
 - **Keep current entries** ignores the one in the backup.
 - **Replace matching entries** uses the one in the backup and keeps yours in History.
 
-## Upgrading from 0.3.0
+## Updating
 
-Export an encrypted backup first. The vault and backup formats are unchanged, and History starts empty.
+1. Export an encrypted backup.
+2. Replace the files in the same folder, with `git pull` or the ZIP of the new release.
+3. Press the reload button of SecurePass in `chrome://extensions`.
 
-- Saved versions can no longer be exported, and recovery files exported by 0.3.0 can no longer be imported. To keep what such a file holds, restore it with 0.3.0 and export an encrypted backup before upgrading.
-- Going back to 0.3.0 leaves History unused: changes made there are not recorded, and changing the master password there leaves History unreadable until you clear it.
-
-## Upgrading from 0.2.0
-
-Export an encrypted backup first. This version opens vault format 2 only and no longer has Google Drive or Chrome Sync. Other formats are refused and left untouched. Removing the extension from Chrome deletes its vault, so import the backup and check your entries before removing an old installation.
+Do not remove the extension to update it, because that deletes the vault. Keep the folder in the same place: Chrome ties the vault to its path.

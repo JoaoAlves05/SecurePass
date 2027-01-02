@@ -30,11 +30,11 @@ The accounts and sites in these images are made up.
 
 Requires Chrome 122 or later. There is nothing to build.
 
-1. `git clone https://github.com/JoaoAlves05/SecurePass.git`
+1. Download the ZIP from the [latest release](https://github.com/JoaoAlves05/SecurePass/releases/latest) and extract it to a folder you will keep, or run `git clone https://github.com/JoaoAlves05/SecurePass.git`.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Choose **Load unpacked** and select the folder that contains `manifest.json`.
 
-Removing the extension deletes its vault, so export a backup first. If you are updating, see [Upgrading](docs/USAGE.md#upgrading-from-030).
+Removing the extension deletes its vault, so export a backup first. If you are updating, see [Updating](docs/USAGE.md#updating).
 
 ## How it protects your data
 

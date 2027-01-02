@@ -93,9 +93,9 @@ It does **not** protect an already unlocked browser from a compromised operating
 - Someone who can use your unlocked extension pages can see, copy and restore old versions without the master password.
 - An interrupted setup from a backup is finished the next time the extension starts. An interrupted erasure stays pending until you repeat it.
 
-## Upgrading
+## Updating
 
-Make an encrypted backup before upgrading. Version 0.5.0 deletes the checkpoints of earlier versions the first time the vault opens, without copying them into History. Going back to 0.4.0 afterwards, it ignores the copy kept for the last large change; a master password change made there leaves that copy unreadable, and History has to be cleared on 0.5.0 before the password can change again. Version 0.4.0 no longer exports saved versions or imports recovery files. 0.3.0 ignores History, and a master password change made there leaves it unreadable until it is cleared. Versions before 0.3.0 could also open unversioned and version 3 vaults; 0.3.0 refuses them and leaves them as stored. It neither reads nor deletes encrypted copies that an earlier version put in Chrome Sync.
+Make an encrypted backup before updating, and do not go back to an older version afterwards. SecurePass opens vault format 2 only. Other formats are refused and left as stored.
 
 ## Reporting issues
 
