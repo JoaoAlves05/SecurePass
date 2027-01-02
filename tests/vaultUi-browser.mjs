@@ -102,12 +102,14 @@ try {
   // The estimate arrives from a worker after a pause in typing.
   const rated = async value => {
     await input.fill(value);
-    await page.waitForFunction(() => document.querySelector('#strengthDetail').textContent.includes('guesses'));
+    await page.waitForFunction(() => document.querySelector('#strengthDetail').textContent.includes('time to crack'));
     return rating();
   };
   const weak = await rated('short'); assert.equal(weak.verdict, 'Weak');
+  assert.match(await page.locator('#strengthDetail').textContent(), /less than a second$/);
   await input.fill('');
   const excellent = await rated('kW7!pZ2#mQ9$vB4&nH6*jL8?'); assert.equal(excellent.verdict, 'Excellent');
+  assert.match(await page.locator('#strengthDetail').textContent(), /over 1,000 years$/);
   assert.ok(excellent.width > weak.width);
   assert.deepEqual(errors, []);
   console.log('Vault interface passed: search by site, username and notes (never by password), reset on close, and the strength meter rating and bar.');

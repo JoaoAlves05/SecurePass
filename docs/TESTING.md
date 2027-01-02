@@ -12,6 +12,8 @@ Each test calls `installChrome()` from `tests/helpers/chrome.js` before importin
 
 The tests cover crypto round trips and rejection of tampered data, reading the frozen vaults and backups in `tests/fixtures/compat/`, refusal of other vault formats, concurrent writes and stale writers, lock revocation, backup and import, undoing the last large change, the account history on every path that changes accounts (and its failure cases), WebAuthn assertion verification, message authorization per caller context, the strength estimate, the master password rules and the warning, a slow or failing estimator, and that the strength code cannot log, store or send what it reads.
 
+`.github/workflows/tests.yml` runs the static check and the Node tests on GitHub.
+
 ## Browser scenarios
 
 Standalone Playwright scripts load the repository as an unpacked extension in headless Chromium.
@@ -25,7 +27,7 @@ npm run test:backup-dialogs-browser
 npm run test:vault-ui-browser   # search, strength meter and master password screens
 ```
 
-`package.json` lists the other `test:*-browser` scenarios. Run only those that cover the area you changed. Screenshots go to the git-ignored `test-results/screenshots/`. Set `UPDATE_SCREENSHOTS=1` to refresh `docs/screenshots/`.
+`package.json` lists the other `test:*-browser` scenarios. Run only those that cover the area you changed. Screenshots go to the git-ignored `test-results/screenshots/`. The README images in `docs/screenshots/` are composed by hand from fictional accounts.
 
 The last command also runs `tests/strength-browser.mjs`. It drives the five screens that set a master password with a working, a hung and a broken estimator (using temporary copies of the extension), and checks that a typed marker does not reach storage, consoles, requests or runtime messages.
 

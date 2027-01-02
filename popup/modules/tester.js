@@ -1,4 +1,5 @@
 import { assessStrength, createLatestAssessment } from '../../src/strength/client.js';
+import { crackTime } from '../../src/strength/crackTime.js';
 import { sendMessage } from './messaging.js';
 import { showToast } from './toast.js';
 import { detectActiveOrigin, openEntryModal } from './ui.js';
@@ -40,8 +41,8 @@ function toggleCollapsible(button) {
 function view(password, result) {
   if (!password) return { ...LOOKS.Weak, width: 6, verdict: 'Weak', detail: '', suggestions: [] };
   if (!result) return { width: 0, color: 'none', badge: 'badge-medium', verdict: 'Unavailable', detail: 'No strength estimate', suggestions: [REUSE_TIP] };
-  const guesses = `About 10^${Math.round(result.guessesLog10)} guesses (estimate)`;
-  return { ...LOOKS[result.verdict], verdict: result.verdict, detail: result.truncated ? `${guesses}, first 32 characters only` : guesses, suggestions: [...result.suggestions, REUSE_TIP] };
+  const time = `Estimated time to crack: ${crackTime(result.guessesLog10)}`;
+  return { ...LOOKS[result.verdict], verdict: result.verdict, detail: result.truncated ? `${time} (first 32 characters)` : time, suggestions: [...result.suggestions, REUSE_TIP] };
 }
 
 function renderStrength({ width, color, badge, verdict, detail, suggestions }) {

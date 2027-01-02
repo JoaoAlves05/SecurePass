@@ -1,19 +1,19 @@
-# Variáveis de ambiente
+# Environment files
 .env
 .env.*
 !.env.example
 
-# IDEs e editores
+# Editors
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# Sistema operativo
+# Operating system
 .DS_Store
 Thumbs.db
 
-# Agent context
+# Local tooling
 .agents/
 # Development dependencies and disposable browser output
 node_modules/

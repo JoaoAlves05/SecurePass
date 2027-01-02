@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "SecurePass",
   "description": "Analyze, generate, and protect passwords directly in your browser.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "action": {
     "default_title": "SecurePass",
     "default_popup": "popup/popup.html"

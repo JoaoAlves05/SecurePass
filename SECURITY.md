@@ -62,7 +62,7 @@ It does **not** protect an already unlocked browser from a compromised operating
 
 **Web pages**
 - Login forms inside iframes or inside shadow roots of the page are not detected: the content script runs only in the top frame and does not look inside shadow roots.
-- The password strength rating is an estimate, not a measurement of cracking time. It can overrate passwords that a person made up: names, dates and words joined in ways the model does not know may be rated Strong or Excellent.
+- The password strength rating and the time to crack shown with it are estimates, not measurements. The time assumes one million guesses per second; a site that stores passwords badly allows far more. The rating can overrate passwords that a person made up: names, dates and words joined in ways the model does not know may be rated Strong or Excellent.
 - Only the first 32 characters are analysed, so a weak beginning with a strong ending is underrated.
 - The word lists cover English and Portuguese. Words from other languages are treated as random characters and overrated.
 - The list of leaked passwords used to refuse a master password has only 22 entries of 16 characters or more. It stops very obvious choices and is not a breach check.

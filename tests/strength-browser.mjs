@@ -239,7 +239,7 @@ async function privacy() {
     page.on('request', request => seen.push(`${request.url()} ${request.postData() || ''}`));
     await page.goto(`${base}/popup/popup.html`);
     await page.locator('#passwordInput').pressSequentially(marker, { delay: 5 });
-    await page.waitForFunction(() => document.querySelector('#strengthDetail').textContent.includes('guesses'));
+    await page.waitForFunction(() => document.querySelector('#strengthDetail').textContent.includes('time to crack'));
     assert.doesNotMatch(await page.locator('#suggestionsList').textContent(), /7f3a9c|Zarolho/i);
     await page.locator('#tab-vault').click(); await page.locator('#newMaster').fill(marker);
     await page.locator('#confirmMaster').fill(marker);

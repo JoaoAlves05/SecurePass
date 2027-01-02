@@ -4,16 +4,21 @@ What has been checked, how to repeat it, and what has not been verified. All aut
 
 ## Current results
 
-Run on 2027-01-01 for version 0.5.0 (code at commit `af101af`). The full set ran at `1608fdf`. Later commits changed tests and how the History screen looks: the Node tests ran again at `8eccb02`, and the `history` and `settings` scenarios at `af101af`.
+Run on 2027-01-02 for version 0.5.1, on Linux with Chromium 159. This version changes what the password tester shows, and the documentation.
 
 | Check | Command | Result |
 |---|---|---|
-| Static check | `npm run check` | 140 JavaScript modules: syntax, import paths, no import cycles, manifest and package version consistent. |
-| Node tests | `npm test` | **243 tests passed, 0 failed** (about 95 s on WSL2). 31 test files. |
-| Chromium scenarios | each `test:*` script | **10 of 10 passed.** |
-| Package | `npm run package` | `SecurePass-0.5.0.zip` built. |
+| Static check | `npm run check` | Passed. |
+| Node tests | `npm test` | **246 tests passed, 0 failed.** |
+| Chromium scenarios | each `test:*` script | **10 of 10 passed**, two of them only with a visible window (see below). |
 
-The wall clock of this WSL2 machine steps back about 2 s now and then, which made the identity-check scenario fail twice, for two reasons. It expired the authentication exactly on the five-minute limit, so a step back made it recent again. And a step back right after unlocking puts the authentication in the future, so Undo asks for identity again; that is the extension's behaviour, on the safe side. The scenario now keeps a margin, and the exact limit is covered by Node tests with a controlled clock. Other scenarios that press Undo right after unlocking can still fail this way.
+The `anchored` and `package` scenarios fail in headless Chromium 159: after the account list grows, its lower part gets no mouse events. Version 0.5.0 fails in the same way, and both pass with a visible window (after changing `headless` in the scripts), so the cause is the headless browser and not the extension. The project pins Playwright 1.56.1, which installs an older Chromium.
+
+The Node tests and the static check also run on GitHub for every push to `main` and every pull request.
+
+For version 0.5.0, the full set ran on WSL2 on 2027-01-01, with 243 Node tests and 10 of 10 scenarios passed.
+
+The wall clock of that WSL2 machine steps back about 2 s now and then, which made the identity-check scenario fail twice, for two reasons. It expired the authentication exactly on the five-minute limit, so a step back made it recent again. And a step back right after unlocking puts the authentication in the future, so Undo asks for identity again; that is the extension's behaviour, on the safe side. The scenario now keeps a margin, and the exact limit is covered by Node tests with a controlled clock. Other scenarios that press Undo right after unlocking can still fail this way.
 
 ## What the automated tests cover
 
@@ -40,7 +45,7 @@ The wall clock of this WSL2 machine steps back about 2 s now and then, which mad
 | Backups, Undo and identity checks | `test:backup-dialogs-browser`, `test:backup-lock-browser`, `test:recovery-ui-browser` |
 | History, restoring one account and Undo | `test:history-browser` |
 
-Screenshots go to the git-ignored `test-results/screenshots/`. Set `UPDATE_SCREENSHOTS=1` only to refresh `docs/screenshots/`.
+Screenshots go to the git-ignored `test-results/screenshots/`.
 
 ## History and Last large change measurements
 
